@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+:root {
+  --background: #06090c;
+  --surface: #0b1117;
+  --surface-elevated: #101922;
+  --foreground: #f4f7f6;
+  --muted: #94a3b8;
+  --emerald-glow: rgba(16, 185, 129, 0.22);
+  --amber-glow: rgba(245, 158, 11, 0.16);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.glass-panel {
+  background: linear-gradient(180deg, rgba(16, 25, 34, 0.82) 0%, rgba(9, 14, 20, 0.9) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(18px);
+}
+
+.rail-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(16, 185, 129, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 185, 129, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
