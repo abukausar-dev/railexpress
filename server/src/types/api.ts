@@ -1,0 +1,39 @@
+import { z } from "zod";
+
+export const APP_CURRENCY = "BDT" as const;
+export const APP_CURRENCY_SYMBOL = "৳" as const;
+
+export const SeatClassSchema = z.enum([
+  "AC_BERTH",
+  "AC_CHAIR",
+  "FIRST_CHAIR",
+  "SHOVAN_CHAIR",
+]);
+
+export type SeatClass = z.infer<typeof SeatClassSchema>;
+
+export const HealthResponseSchema = z.object({
+  ok: z.literal(true),
+  service: z.string(),
+  environment: z.string(),
+  timestamp: z.string(),
+  version: z.string(),
+});
+
+export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+
+export interface ApiSuccessResponse<T> {
+  success: true;
+  data: T;
+}
+
+export interface ApiErrorResponse {
+  success: false;
+  error: {
+    code: string;
+    message: string;
+    details?: unknown;
+  };
+}
+
+export type ApiResponse<T> = ApiSuccessResponse<T> | ApiErrorResponse;
