@@ -2,6 +2,13 @@
 
 Every completed phase is documented here alongside automated verification results and Git commits.
 
+## Current Checkpoint (Resume From Here)
+- **Completed Phases:** Phase 1 (Foundation), Phase 2 (Design System + 3D Hero), Phase 3 (MongoDB Atlas + Indexes + Seed Script)
+- **Latest Verified Commit before this handoff:** `1fabace` on `main`
+- **Architecture & Locked Business Rules:** See [ARCHITECTURE.md](./ARCHITECTURE.md) (standalone `client/` + `server/`, real Three.js + 2D toggle, multi-stop `[fromStopIndex, toStopIndex)` segment booking, max 6 seats, 10-minute atomic hold, 2-hour tiered cancellation, `Simulated` payment adapter ready for `Stripe` + `SSLCommerz`, full Admin Dashboard).
+- **Local Setup Pending User Action:** Copy `server/.env.example` to `server/.env`, set `MONGODB_URI`, and run `pnpm seed` inside `server/`.
+- **Next Phase to Execute:** **Phase 4 — Auth System** (`POST /api/auth/register`, email verification, login/refresh/logout with `httpOnly` JWT cookies, password reset, Google OAuth2, `GET/PATCH /api/auth/me`, `requireAuth` & `requireAdmin` middlewares, plus client `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password` pages).
+
 ---
 
 ## Phase 1 — Standalone Foundation *(Completed)*
