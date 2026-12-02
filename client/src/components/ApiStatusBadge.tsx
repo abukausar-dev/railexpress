@@ -36,7 +36,8 @@ export function ApiStatusBadge() {
       <span className="text-slate-300">API:</span>
       {health ? (
         <span className="font-semibold text-emerald-300">
-          Online • v{health.version} ({health.environment})
+          Online • v{health.version} ({health.environment}
+          {health.database ? ` · DB: ${health.database}` : ""})
         </span>
       ) : statusError ? (
         <span className="font-semibold text-amber-300">{statusError}</span>

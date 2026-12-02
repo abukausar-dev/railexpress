@@ -16,10 +16,19 @@ export const SeatClassSchema = z.enum([
 
 export type SeatClass = z.infer<typeof SeatClassSchema>;
 
+export const DatabaseStatusSchema = z.enum([
+  "connected",
+  "disconnected",
+  "not_configured",
+]);
+
+export type DatabaseStatus = z.infer<typeof DatabaseStatusSchema>;
+
 export const HealthResponseSchema = z.object({
   ok: z.literal(true),
   service: z.string(),
   environment: z.string(),
+  database: DatabaseStatusSchema.optional(),
   timestamp: z.string(),
   version: z.string(),
 });

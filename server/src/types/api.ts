@@ -3,6 +3,10 @@ import { z } from "zod";
 export const APP_CURRENCY = "BDT" as const;
 export const APP_CURRENCY_SYMBOL = "৳" as const;
 
+export const MAX_SEATS_PER_BOOKING = 6 as const;
+export const SEAT_LOCK_MINUTES = 10 as const;
+export const CANCELLATION_CUTOFF_HOURS = 2 as const;
+
 export const SeatClassSchema = z.enum([
   "AC_BERTH",
   "AC_CHAIR",
@@ -12,10 +16,19 @@ export const SeatClassSchema = z.enum([
 
 export type SeatClass = z.infer<typeof SeatClassSchema>;
 
+export const DatabaseStatusSchema = z.enum([
+  "connected",
+  "disconnected",
+  "not_configured",
+]);
+
+export type DatabaseStatus = z.infer<typeof DatabaseStatusSchema>;
+
 export const HealthResponseSchema = z.object({
   ok: z.literal(true),
   service: z.string(),
   environment: z.string(),
+  database: DatabaseStatusSchema,
   timestamp: z.string(),
   version: z.string(),
 });

@@ -22,9 +22,11 @@ describe("server API types and schemas", () => {
       ok: true,
       service: "railexpress-api",
       environment: "test",
+      database: "not_configured",
       timestamp: new Date().toISOString(),
       version: "0.1.0",
     });
     expect(parsed.ok).toBe(true);
+    expect(parsed.database).toBe("not_configured");
   });
 });

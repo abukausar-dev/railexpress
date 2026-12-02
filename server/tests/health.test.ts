@@ -5,12 +5,15 @@ import { createApp } from "../src/app.js";
 describe("Express API health & error handling", () => {
   const app = createApp();
 
-  it("GET /api/health returns 200 with service status", async () => {
+  it("GET /api/health returns 200 with service and database status", async () => {
     const res = await request(app).get("/api/health");
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.ok).toBe(true);
     expect(res.body.data.service).toBe("railexpress-api");
+    expect(["connected", "disconnected", "not_configured"]).toContain(
+      res.body.data.database
+    );
     expect(typeof res.body.data.timestamp).toBe("string");
   });
 

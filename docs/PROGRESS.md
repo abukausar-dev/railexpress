@@ -30,8 +30,21 @@ Every completed phase is documented here alongside automated verification result
 
 ---
 
+## Phase 3 — MongoDB Atlas Layer, Indexes & Seed Data *(Completed)*
+- **Summary:** Added native MongoDB Atlas connection pooling, collection schemas/indexes, scrypt password hashing, multi-stop segment helpers, and an idempotent seed script.
+- **Server Implemented:**
+  - `server/.env.example` & `server/src/config/env.ts` — Added `MONGODB_URI` and `MONGODB_DB_NAME` (default `railexpress`).
+  - `server/src/types/db.ts` — Typed MongoDB documents (`UserDoc`, `StationDoc`, `TrainDoc`, `TripDoc`, `BookingDoc`, `PaymentDoc`, `AuditLogDoc`).
+  - `server/src/db/mongo.ts`, `indexes.ts`, `collections.ts` — Connection singleton, ping health check, graceful shutdown, and unique/compound indexes.
+  - `server/src/utils/segments.ts` & `password.ts` — Segment overlap check (`a < d && b > c`), seat status resolver, BDT fare calculator, coach seat generator, and `crypto.scrypt` hashing.
+  - `server/src/db/seed.ts` (`pnpm seed`) — Idempotent seeding for 8 Bangladesh stations, 4 multi-stop trains, 7 days of trips, and demo Admin/Passenger accounts.
+  - `server/src/routes/health.ts` & `server/src/index.ts` — Reports database readiness in `/api/health` and connects on startup when `MONGODB_URI` is configured.
+- **Client Updated:** `client/src/types/api.ts` & `ApiStatusBadge.tsx` display live API + database status.
+- **Verified (`server/` & `client/`):** `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm build` passed in both packages.
+
+---
+
 ## Upcoming Phases
-- **Phase 3:** MongoDB Atlas connection singleton, indexes, and idempotent seed script (`stations`, `trains`, `trips`, demo users).
 - **Phase 4:** Auth system (`Email/Password`, email verification, password reset, Google OAuth, `httpOnly` JWT cookies).
 - **Phase 5:** Multi-stop train search API & interactive 3D coach seat selection UI.
 - **Phase 6:** Atomic 10-minute segment locking, `PaymentGateway` adapter (`Simulated`, ready for `Stripe` & `SSLCommerz`), PNR E-Ticket & 2-hour tiered cancellation.

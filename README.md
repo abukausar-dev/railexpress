@@ -22,8 +22,10 @@ Run the backend and frontend in two separate terminals:
 ### 1. Backend (`server/`)
 ```bash
 cd server
+cp .env.example .env   # Add your MONGODB_URI
 pnpm install
-pnpm dev        # Starts Express API on http://localhost:5000
+pnpm seed              # Seeds stations, multi-stop trains, 7-day trips & demo users
+pnpm dev               # Starts Express API on http://localhost:5000
 ```
 
 ### 2. Frontend (`client/`)
