@@ -1,0 +1,201 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState, type FormEvent } from "react";
+import { Loader2, MailCheck } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
+import {
+  AuthCardShell,
+  GoogleContinueButton,
+} from "@/components/auth/AuthCardShell";
+import {
+  getGoogleOAuthStartUrl,
+  loginAccount,
+  resendVerificationEmail,
+} from "@/lib/authApi";
+import { LoginFormSchema } from "@/types/auth";
+
+const OAUTH_ERRORS: Record<string, string> = {
+  google_not_configured:
+    "Google Sign-In is not configured on the server yet.",
+  google_oauth_invalid_state:
+    "Google sign-in session expired. Please try again.",
+  google_oauth_failed:
+    "Google sign-in could not be completed. Please try again.",
+};
+
+function LoginFormContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { setUser } = useAuth();
+
+  const oauthErrorParam = searchParams.get("error");
+  const initialError = oauthErrorParam
+    ? (OAUTH_ERRORS[oauthErrorParam] ?? "Sign-in failed.")
+    : null;
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(initialError);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setResendMessage(null);
+    setNeedsVerification(false);
+
+    const parsed = LoginFormSchema.safeParse({ email, password });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? "Check your login inputs.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await loginAccount(parsed.data);
+      if (res.success) {
+        setUser(res.data.user);
+        router.push("/profile");
+      } else {
+        setError(res.error.message);
+        if (res.error.code === "EMAIL_NOT_VERIFIED") {
+          setNeedsVerification(true);
+        }
+      }
+    } catch {
+      setError("Unable to reach the Express API server.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleResendVerification() {
+    if (!email) return;
+    setResendMessage(null);
+    try {
+      const res = await resendVerificationEmail(email.trim().toLowerCase());
+      if (res.success) {
+        setResendMessage(res.data.message);
+      } else {
+        setError(res.error.message);
+      }
+    } catch {
+      setError("Unable to resend verification email right now.");
+    }
+  }
+
+  return (
+    <AuthCardShell
+      badge="Passenger & Admin Sign In"
+      title="Welcome back to RailExpress"
+      subtitle="Sign in with your verified email or continue with Google."
+    >
+      <div className="space-y-4">
+        <GoogleContinueButton href={getGoogleOAuthStartUrl()} />
+
+        <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-slate-500">
+          <span className="h-px flex-1 bg-white/10" />
+          or email sign in
+          <span className="h-px flex-1 bg-white/10" />
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-slate-300">
+              Email Address
+            </label>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              className="w-full rounded-xl border border-white/15 bg-[#091017] px-3.5 py-2.5 text-sm text-white outline-none transition focus:border-emerald-400"
+              required
+            />
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label className="text-xs font-medium text-slate-300">
+                Password
+              </label>
+              <Link
+                href="/forgot-password"
+                className="text-xs font-medium text-emerald-400 hover:text-emerald-300"
+              >
+                Forgot password?
+              </Link>
+            </div>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              className="w-full rounded-xl border border-white/15 bg-[#091017] px-3.5 py-2.5 text-sm text-white outline-none transition focus:border-emerald-400"
+              required
+            />
+          </div>
+
+          {error && (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+              <p>{error}</p>
+              {needsVerification && (
+                <button
+                  type="button"
+                  onClick={() => void handleResendVerification()}
+                  className="mt-2 inline-flex items-center gap-1.5 font-semibold text-emerald-300 underline"
+                >
+                  <MailCheck className="h-3.5 w-3.5" />
+                  Resend verification email
+                </button>
+              )}
+            </div>
+          )}
+
+          {resendMessage && (
+            <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-200">
+              {resendMessage}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-60"
+          >
+            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            Sign In
+          </button>
+        </form>
+
+        <p className="pt-2 text-center text-xs text-slate-400">
+          Don&apos;t have an account?{" "}
+          <Link
+            href="/register"
+            className="font-semibold text-emerald-400 hover:text-emerald-300"
+          >
+            Create one
+          </Link>
+        </p>
+      </div>
+    </AuthCardShell>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#06090c] text-xs text-slate-400">
+          Loading sign-in...
+        </div>
+      }
+    >
+      <LoginFormContent />
+    </Suspense>
+  );
+}

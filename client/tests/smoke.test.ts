@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  LoginFormSchema,
+  RegisterFormSchema,
+  ResetPasswordFormSchema,
+} from "../src/types/auth";
+import {
   APP_CURRENCY,
   APP_CURRENCY_SYMBOL,
   MAX_SEATS_PER_BOOKING,
@@ -63,5 +68,37 @@ describe("client domain helpers and validation", () => {
       refundPercentage: 0,
       refundAmountBDT: 0,
     });
+  });
+
+  it("validates registration, login, and password reset schemas", () => {
+    const reg = RegisterFormSchema.parse({
+      name: "Amina Rahman",
+      email: "Amina@Example.com",
+      phone: "+8801711111111",
+      password: "Password123",
+      confirmPassword: "Password123",
+    });
+    expect(reg.email).toBe("amina@example.com");
+
+    expect(() =>
+      RegisterFormSchema.parse({
+        name: "Amina",
+        email: "amina@example.com",
+        password: "Password123",
+        confirmPassword: "DifferentPassword123",
+      })
+    ).toThrow(/match/i);
+
+    expect(
+      LoginFormSchema.parse({ email: "user@example.com", password: "secret" }).email
+    ).toBe("user@example.com");
+
+    expect(() =>
+      ResetPasswordFormSchema.parse({
+        token: "short",
+        newPassword: "Password123",
+        confirmPassword: "Password123",
+      })
+    ).toThrow();
   });
 });

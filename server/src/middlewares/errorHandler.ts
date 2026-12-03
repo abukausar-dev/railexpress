@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
+import { ZodError } from "zod";
 import type { ApiErrorResponse } from "../types/api.js";
 
 export class AppError extends Error {
@@ -38,6 +39,18 @@ export function errorHandler(
         code: err.code,
         message: err.message,
         ...(err.details !== undefined ? { details: err.details } : {}),
+      },
+    });
+    return;
+  }
+
+  if (err instanceof ZodError) {
+    res.status(400).json({
+      success: false,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: err.issues[0]?.message ?? "Invalid request payload",
+        details: err.flatten().fieldErrors,
       },
     });
     return;
