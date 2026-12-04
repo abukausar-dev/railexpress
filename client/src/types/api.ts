@@ -5,6 +5,7 @@ export const APP_CURRENCY_SYMBOL = "৳" as const;
 
 export const MAX_SEATS_PER_BOOKING = 6 as const;
 export const SEAT_LOCK_MINUTES = 10 as const;
+export const BOOKING_CUTOFF_MINUTES = 30 as const;
 export const CANCELLATION_CUTOFF_HOURS = 2 as const;
 
 export const SeatClassSchema = z.enum([

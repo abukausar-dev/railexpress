@@ -4,9 +4,17 @@ import type { SeatClass } from "./api.js";
 export type UserRole = "USER" | "ADMIN";
 export type TripStatus = "SCHEDULED" | "CANCELLED";
 export type ReservationStatus = "LOCKED" | "BOOKED";
-export type BookingStatus = "CONFIRMED" | "CANCELLED";
+export type BookingStatus =
+  | "CONFIRMED"
+  | "CANCELLED_BY_USER"
+  | "CANCELLED_BY_ADMIN";
 export type PaymentProvider = "SIMULATED" | "STRIPE" | "SSLCOMMERZ";
-export type PaymentStatus = "PENDING" | "PAID" | "FAILED" | "REFUNDED";
+export type PaymentStatus =
+  | "PENDING"
+  | "PAID"
+  | "FAILED"
+  | "TIMED_OUT"
+  | "REFUNDED";
 
 export interface UserDoc {
   _id?: ObjectId;
@@ -81,9 +89,23 @@ export interface SeatSegmentReservation {
   toStopIndex: number;
   status: ReservationStatus;
   userId: ObjectId;
-  lockId?: string;
+  holdId?: string;
   expiresAt?: Date;
   bookingId?: ObjectId;
+}
+
+export interface SeatHoldDoc {
+  _id?: ObjectId;
+  holdId: string;
+  userId: ObjectId;
+  tripId: ObjectId;
+  fromStopIndex: number;
+  toStopIndex: number;
+  seatIds: string[];
+  unitFareBDT: number;
+  totalAmountBDT: number;
+  expiresAt: Date;
+  createdAt: Date;
 }
 
 export interface TripSeat {
@@ -134,8 +156,10 @@ export interface BookingDoc {
   toStopIndex: number;
   fromStationCode: string;
   toStationCode: string;
-  departureAt: Date;
-  arrivalAt: Date;
+  fromStationName: string;
+  toStationName: string;
+  boardingDepartureAt: Date;
+  alightingArrivalAt: Date;
   seatIds: string[];
   passengers: BookingPassenger[];
   totalAmountBDT: number;
@@ -149,7 +173,8 @@ export interface BookingDoc {
 export interface PaymentDoc {
   _id?: ObjectId;
   idempotencyKey: string;
-  bookingId: ObjectId;
+  holdId: string;
+  bookingId: ObjectId | null;
   userId: ObjectId;
   provider: PaymentProvider;
   providerTxnId: string;
@@ -157,6 +182,7 @@ export interface PaymentDoc {
   amountBDT: number;
   refundAmountBDT: number;
   status: PaymentStatus;
+  failureReason?: string;
   createdAt: Date;
   updatedAt: Date;
 }

@@ -3,7 +3,7 @@ import type { ObjectId } from "mongodb";
 import type { SeatClass } from "../types/api.js";
 import type { TrainCoachTemplate, TrainStop, TripSeat } from "../types/db.js";
 import { hashPassword } from "../utils/password.js";
-import { generateCoachSeats } from "../utils/segments.js";
+import { generateCoachSeats, getDhakaDateParts } from "../utils/segments.js";
 import { getCollections } from "./collections.js";
 import { closeDatabase, connectDatabase } from "./mongo.js";
 
@@ -228,8 +228,7 @@ export async function runSeed(): Promise<void> {
 
   for (let dayOffset = 0; dayOffset < 7; dayOffset += 1) {
     const d = new Date(baseDate.getTime() + dayOffset * 24 * 60 * 60 * 1000);
-    const journeyDate = d.toISOString().slice(0, 10);
-    const weekday = d.getUTCDay();
+    const { journeyDate, weekday } = getDhakaDateParts(d);
 
     for (const train of trainDocs) {
       if (!train._id || !train.runningDays.includes(weekday)) continue;

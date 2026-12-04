@@ -108,12 +108,14 @@ export function calculateRefundTier(
   hoursBeforeDeparture: number,
   totalAmountBDT: number
 ): RefundCalculation {
+  const safeTotal = Math.max(0, Math.round(totalAmountBDT));
+
   if (hoursBeforeDeparture < CANCELLATION_CUTOFF_HOURS) {
     return {
       eligible: false,
       refundPercentage: 0,
       refundAmountBDT: 0,
-      cancellationFeeBDT: totalAmountBDT,
+      cancellationFeeBDT: safeTotal,
       reason: `Self-service cancellation closes ${CANCELLATION_CUTOFF_HOURS} hours before departure.`,
     };
   }
@@ -125,8 +127,8 @@ export function calculateRefundTier(
     refundPercentage = 75;
   }
 
-  const refundAmountBDT = Math.round((totalAmountBDT * refundPercentage) / 100);
-  const cancellationFeeBDT = Math.max(0, totalAmountBDT - refundAmountBDT);
+  const refundAmountBDT = Math.round((safeTotal * refundPercentage) / 100);
+  const cancellationFeeBDT = Math.max(0, safeTotal - refundAmountBDT);
 
   return {
     eligible: true,

@@ -7,6 +7,7 @@ import {
 import {
   APP_CURRENCY,
   APP_CURRENCY_SYMBOL,
+  BOOKING_CUTOFF_MINUTES,
   MAX_SEATS_PER_BOOKING,
   SEAT_LOCK_MINUTES,
 } from "../src/types/api";
@@ -22,6 +23,7 @@ describe("client domain helpers and validation", () => {
     expect(APP_CURRENCY_SYMBOL).toBe("৳");
     expect(MAX_SEATS_PER_BOOKING).toBe(6);
     expect(SEAT_LOCK_MINUTES).toBe(10);
+    expect(BOOKING_CUTOFF_MINUTES).toBe(30);
   });
 
   it("formats BDT amounts cleanly", () => {
@@ -67,6 +69,12 @@ describe("client domain helpers and validation", () => {
       eligible: false,
       refundPercentage: 0,
       refundAmountBDT: 0,
+      cancellationFeeBDT: 1000,
+    });
+    expect(calculateRefundTier(1.5, -200)).toMatchObject({
+      eligible: false,
+      refundAmountBDT: 0,
+      cancellationFeeBDT: 0,
     });
   });
 
