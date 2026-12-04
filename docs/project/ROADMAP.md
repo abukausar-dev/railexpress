@@ -1,13 +1,15 @@
-t# Delivery Roadmap — RailExpress
+# Delivery Roadmap — RailExpress
+
+Detailed task IDs, dependencies, and parallel tracks live in [TASK_BREAKDOWN.md](../engineering/TASK_BREAKDOWN.md).
 
 ## Milestone Overview
 
-| Milestone | Scope | Status |
-| --- | --- | --- |
-| **M0 — Discovery, Product & Architecture** | Product brief, PRD, user stories, requirements, system/DB/API/security specs, ADRs, and agent-ready workspace setup | **Done** |
-| **M1 — Standalone Foundation & 3D Hero** | Standalone `client/` + `server/`, `/api/health`, design system, Three.js train hero + 2D toggle, MongoDB singleton & seed script | **Done** |
-| **M2 — Auth Alignment (Better Auth + JWT)** | Migrate Phase 4 custom auth baseline to **Better Auth** (MongoDB adapter, email verify, reset, Google OAuth) + `jwt` plugin + `seat_holds` schema/indexes | **Next** |
-| **M3 — Multi-Stop Search & 3D Cutaway Coach** | `GET /api/stations`, `GET /api/trains/search` (30-min boarding cutoff + distance fares), `GET /api/trips/:id/seats`, clickable 3D cutaway coach + 2D grid toggle | **Planned** |
-| **M4 — Seat Holds, Checkout, PNR & Cancellation** | Atomic `POST /api/holds` (max 6 seats, 10-min TTL, 1 hold/user), `SimulatedPaymentGateway`, signed QR PNR e-ticket, public PNR verify, 2h tiered cancellation | **Planned** |
-| **M5 — Operations Admin Console & Hardening** | Admin analytics, Stations/Trains/Trips CRUD, seat maintenance block, trip cancel (100% refund), `audit_logs`, concurrency & E2E verification | **Planned** |
-| **M6 — Post-MVP Enhancements** | Real **SSLCommerz** (first) and **Stripe** (second) gateways, partial cancellation, rescheduling, Bangla/English i18n | **Deferred** |
+| Milestone | Epics & Tasks | Scope | Status |
+| --- | --- | --- | --- |
+| **M0 — Product, Architecture & Agent Setup** | Discovery, PRD, ADRs, Docs, Skills | Complete specs (`docs/product/`, `docs/architecture/`, `docs/engineering/`, `AGENTS.md`, `.agents/skills/`) | **Done** |
+| **M1 — Foundation & DB Baseline** | `EP-01` (`TSK-0101`, `TSK-0102`) | Standalone `client/` + `server/`, `/api/health`, 3D hero shell, MongoDB singleton, segment utils & seed script | **Done** |
+| **M2 — DB Schema Alignment & Auth Migration** | `EP-01` (`TSK-0103`), `EP-02` (`TSK-0201`–`TSK-0203`) | `seat_holds` + booking/payment states + boarding cutoffs; migrate auth to **Better Auth + JWT Hybrid** | **Next** |
+| **M3 — Multi-Stop Search & 3D Cutaway Coach** | `EP-03` (`TSK-0301`–`TSK-0304`) | Stations & search APIs (7–10d, 30m cutoff, distance fares), seat map API, `/search`, clickable 3D cutaway coach + 2D toggle | **Planned** |
+| **M4 — Seat Holds, Checkout, PNR & Cancellation** | `EP-04` (`TSK-0401`–`TSK-0404`), `EP-05` (`TSK-0501`–`TSK-0502`) | Atomic 10-min holds (`<=6` seats, 1/user), `SimulatedPaymentGateway`, ACID checkout, signed QR PNR, `/verify-pnr`, 2h tiered cancel, `/bookings` | **Planned** |
+| **M5 — Operations Admin & Hardening** | `EP-06` (`TSK-0601`–`TSK-0603`), `EP-07` (`TSK-0701`) | Admin stations/trains/trips CRUD, seat blocks, trip cancel (100% refund), analytics, `audit_logs`, parallel race suite & E2E verification | **Planned** |
+| **M6 — Post-MVP Enhancements** | `EP-08` (`TSK-0801`–`TSK-0803`) | Real **SSLCommerz** (first) then **Stripe** (second), partial cancel, rescheduling, Bangla/English i18n | **Deferred** |
