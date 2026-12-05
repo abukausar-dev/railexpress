@@ -1,15 +1,26 @@
+import { toNodeHandler } from "better-auth/node";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
+import { getAuth, type RailExpressAuth } from "./auth/betterAuth.js";
 import { getEnv } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
-import { authRouter } from "./routes/auth.js";
+import { createRateLimiter } from "./middlewares/rateLimit.js";
 import { healthRouter } from "./routes/health.js";
+import { profileRouter } from "./routes/profile.js";
 
-export function createApp() {
+export interface CreateAppOptions {
+  auth?: RailExpressAuth;
+}
+
+export function createApp(options: CreateAppOptions = {}) {
   const env = getEnv();
   const app = express();
+
+  if (options.auth) {
+    app.locals.auth = options.auth;
+  }
 
   app.use(helmet());
   app.use(
@@ -18,11 +29,25 @@ export function createApp() {
       credentials: true,
     })
   );
+
+  const authRateLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxRequests: 40,
+    keyPrefix: "better-auth",
+    skipInTest: true,
+  });
+
+  // Mount Better Auth handler BEFORE express.json() so raw request bodies stay intact
+  app.all("/api/auth/*splat", authRateLimiter, (req, res, next) => {
+    const authInstance = options.auth ?? getAuth();
+    return toNodeHandler(authInstance)(req, res).catch(next);
+  });
+
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
 
   app.use("/api/health", healthRouter);
-  app.use("/api/auth", authRouter);
+  app.use("/api/profile", profileRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

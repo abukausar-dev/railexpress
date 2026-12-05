@@ -7,20 +7,17 @@ const EnvSchema = z
     CLIENT_ORIGIN: z.string().url().default("http://localhost:3000"),
     MONGODB_URI: z.string().trim().min(1).optional(),
     MONGODB_DB_NAME: z.string().trim().min(1).default("railexpress"),
+    BETTER_AUTH_SECRET: z
+      .string()
+      .min(16)
+      .default("railexpress-dev-better-auth-secret-32-chars"),
+    BETTER_AUTH_URL: z.string().url().default("http://localhost:5000"),
     JWT_SECRET: z
       .string()
       .min(16)
-      .default("railexpress-dev-access-secret-minimum-32-chars"),
-    JWT_REFRESH_SECRET: z
-      .string()
-      .min(16)
-      .default("railexpress-dev-refresh-secret-minimum-32-chars"),
+      .default("railexpress-dev-qr-jwt-secret-min-32-chars"),
     GOOGLE_CLIENT_ID: z.string().trim().optional(),
     GOOGLE_CLIENT_SECRET: z.string().trim().optional(),
-    GOOGLE_CALLBACK_URL: z
-      .string()
-      .url()
-      .default("http://localhost:5000/api/auth/google/callback"),
     SMTP_HOST: z.string().trim().optional(),
     SMTP_PORT: z.coerce.number().int().positive().default(587),
     SMTP_USER: z.string().trim().optional(),
@@ -32,19 +29,19 @@ const EnvSchema = z
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production") {
+      if (!process.env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET.length < 32) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["BETTER_AUTH_SECRET"],
+          message:
+            "BETTER_AUTH_SECRET must be explicitly set (32+ chars) in production",
+        });
+      }
       if (!process.env.JWT_SECRET || env.JWT_SECRET.length < 32) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["JWT_SECRET"],
           message: "JWT_SECRET must be explicitly set (32+ chars) in production",
-        });
-      }
-      if (!process.env.JWT_REFRESH_SECRET || env.JWT_REFRESH_SECRET.length < 32) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["JWT_REFRESH_SECRET"],
-          message:
-            "JWT_REFRESH_SECRET must be explicitly set (32+ chars) in production",
         });
       }
     }

@@ -10,7 +10,7 @@ Hierarchy: **Epic → Feature → User Story → Task → Subtask**
 flowchart LR
     T101["TSK-0101 (DONE)"] --> T102["TSK-0102 (DONE)"]
     T102 --> T103["TSK-0103 (DONE)"]
-    T103 --> T201["TSK-0201: Better Auth Server"]
+    T103 --> T201["TSK-0201 (DONE)"]
     T201 --> T202["TSK-0202: Better Auth Client"]
     T201 --> T203["TSK-0203: Seed Alignment"]
     T103 --> T301["TSK-0301: Search API"]
@@ -106,12 +106,12 @@ flowchart LR
   - **Acceptance criteria:** Public signup cannot set `role: "ADMIN"`; unverified users cannot obtain booking access (`403 EMAIL_NOT_VERIFIED`); `/api/auth/token` & `/api/auth/jwks` issue valid JWTs; `requireAuth` accepts valid Better Auth cookie sessions and Bearer JWTs; `requireAdmin` returns `403` for `USER`.
   - **Testing requirements:** Vitest + Supertest tests covering signup, verification gate, session cookie auth, Bearer JWT RBAC (`401`/`403`/`200`), and profile update.
   - **Priority:** `P0`
-  - **Status:** `READY` (`TSK-0103` complete)
+  - **Status:** `DONE`
   - **Subtasks:**
-    - `ST-0201-1` Install `better-auth` and configure `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL` in `env.ts` & `.env.example`.
-    - `ST-0201-2` Implement `betterAuth` instance with MongoDB adapter, mailer hooks, Google OAuth2, and `jwt` plugin; mount `toNodeHandler` in `app.ts`.
-    - `ST-0201-3` Update `requireAuth`, `requireVerifiedEmail`, `requireAdmin`, add `PATCH /api/profile`, and remove legacy custom auth files.
-    - `ST-0201-4` Rewrite `server/tests/auth.test.ts` to verify Better Auth + JWT + RBAC behavior.
+    - `ST-0201-1` Install `better-auth` and `jose`, configure `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL` in `env.ts` & `.env.example` (`DONE`).
+    - `ST-0201-2` Implement `betterAuth` instance with MongoDB adapter, mailer hooks, Google OAuth2, and `jwt` plugin; mount `toNodeHandler` in `app.ts` (`DONE`).
+    - `ST-0201-3` Update `requireAuth`, `requireVerifiedEmail`, `requireAdmin`, add `GET`/`PATCH /api/profile`, and remove legacy custom auth files (`DONE`).
+    - `ST-0201-4` Rewrite `server/tests/auth.test.ts` to verify Better Auth + JWT + RBAC behavior (`DONE`).
 
 ### FT-05: Client Better Auth Integration *(US-004)*
 - **TSK-0202 — Migrate Client AuthContext, Navbar & Auth Pages to Better Auth React Client**
@@ -123,7 +123,7 @@ flowchart LR
   - **Acceptance criteria:** Users can register, trigger verification email, verify, sign in/out, trigger password reset, launch Google OAuth, and update profile name/phone.
   - **Testing requirements:** Client `typecheck`, `lint`, `vitest` form validation tests, and `next build`.
   - **Priority:** `P0`
-  - **Status:** `BLOCKED` (waiting on `TSK-0201`)
+  - **Status:** `READY` (`TSK-0201` complete)
   - **Subtasks:**
     - `ST-0202-1` Add `better-auth/react` client and update `AuthProvider` + `Navbar`.
     - `ST-0202-2` Wire `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`, and `/profile` to Better Auth client actions.
@@ -138,7 +138,7 @@ flowchart LR
   - **Acceptance criteria:** Running `pnpm seed` twice creates no duplicates, and both demo accounts can log in via Better Auth `/api/auth/sign-in/email`.
   - **Testing requirements:** Seed user helper verification in `server/tests/`.
   - **Priority:** `P1`
-  - **Status:** `BLOCKED` (waiting on `TSK-0103`, `TSK-0201`)
+  - **Status:** `READY` (`TSK-0103`, `TSK-0201` complete)
   - **Subtasks:**
     - `ST-0203-1` Update `seed.ts` user seeding for Better Auth `user` + `account` collections.
 
@@ -220,7 +220,7 @@ flowchart LR
   - **Acceptance criteria:** Enforces `emailVerified === true`, `1..6` seats, `>= 30m` boarding cutoff, `1` active hold/user (`409 ACTIVE_HOLD_EXISTS`), non-overlapping reuse succeeds, and parallel overlapping lock requests yield exactly 1 winner and `409 SEAT_CONFLICT` for losers.
   - **Testing requirements:** Vitest + Supertest integration + `Promise.all` concurrency race test.
   - **Priority:** `P0`
-  - **Status:** `BLOCKED` (waiting on `TSK-0103`, `TSK-0201`)
+  - **Status:** `READY` (`TSK-0103`, `TSK-0201` complete)
   - **Subtasks:**
     - `ST-0401-1` Implement atomic `holdService` (create, get active, release) with lazy expired-lock cleanup.
     - `ST-0401-2` Mount `/api/holds` routes with `requireAuth` + `requireVerifiedEmail` + rate limit, and write concurrency tests.
@@ -317,7 +317,7 @@ flowchart LR
   - **Acceptance criteria:** Non-admin receives `403`; generating trips skips existing `(trainId, journeyDate)` snapshots safely; all mutations append `audit_logs`.
   - **Testing requirements:** Supertest RBAC (`401`/`403`/`200`) and trip generation idempotency tests.
   - **Priority:** `P1`
-  - **Status:** `BLOCKED` (waiting on `TSK-0103`, `TSK-0201`)
+  - **Status:** `READY` (`TSK-0103`, `TSK-0201` complete)
   - **Subtasks:**
     - `ST-0601-1` Implement Admin stations, trains, and trip generator services/routes + audit logging.
 
@@ -389,7 +389,7 @@ flowchart LR
 ## Next Runnable Implementation Tasks
 
 > [!IMPORTANT]
-> **`TSK-0103` is `DONE`.** The following tasks are now `READY`:
-> - **`TSK-0201` (Server — Recommended Next):** Replace Custom Server Auth with Better Auth + `jwt` Plugin (`server/`).
-> - **`TSK-0301` (Server):** Implement `GET /api/stations` & `GET /api/trains/search` (`server/`).
-> - **`TSK-0303` (Client — Parallelizable with `TSK-0201`):** Wire Search Widget to `/search` Results & Stop Timeline UI (`client/`).
+> **`TSK-0201` is `DONE`.** The following tasks are now `READY`:
+> - **`TSK-0202` (Client — Recommended Next):** Migrate Client AuthContext, Navbar & Auth Pages to Better Auth React Client (`client/`).
+> - **`TSK-0203` (Server — Parallelizable with `TSK-0202`):** Align `seed.ts` Demo Accounts with Better Auth Schema (`server/src/db/seed.ts`).
+> - **`TSK-0301` (Server) & `TSK-0303` (Client):** Multi-Stop Search API & Client `/search` UI.
