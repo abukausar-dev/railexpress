@@ -7,7 +7,7 @@ import {
   AuthCardShell,
   GoogleContinueButton,
 } from "@/components/auth/AuthCardShell";
-import { getGoogleOAuthStartUrl, registerAccount } from "@/lib/authApi";
+import { authClient } from "@/lib/authClient";
 import { RegisterFormSchema } from "@/types/auth";
 
 export default function RegisterPage() {
@@ -38,18 +38,22 @@ export default function RegisterPage() {
 
     setSubmitting(true);
     try {
-      const res = await registerAccount({
+      const { error: signUpError } = await authClient.signUp.email({
         name: parsed.data.name,
         email: parsed.data.email,
-        phone: parsed.data.phone || undefined,
         password: parsed.data.password,
+        phone: parsed.data.phone || undefined,
+        callbackURL: `${window.location.origin}/login`,
       });
 
-      if (res.success) {
-        setSuccessMessage(res.data.message);
-      } else {
-        setError(res.error.message);
+      if (signUpError) {
+        setError(signUpError.message ?? "Unable to create account.");
+        return;
       }
+
+      setSuccessMessage(
+        "Account created. Please check your email and click the verification link before signing in."
+      );
     } catch {
       setError("Unable to reach the Express API server.");
     } finally {
@@ -87,7 +91,7 @@ export default function RegisterPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          <GoogleContinueButton href={getGoogleOAuthStartUrl()} />
+          <GoogleContinueButton onError={(msg) => setError(msg)} />
 
           <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-slate-500">
             <span className="h-px flex-1 bg-white/10" />

@@ -1,5 +1,8 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useState, type ReactNode } from "react";
 import { Navbar } from "@/components/Navbar";
+import { authClient } from "@/lib/authClient";
 
 interface AuthCardShellProps {
   badge: string;
@@ -37,11 +40,37 @@ export function AuthCardShell({
   );
 }
 
-export function GoogleContinueButton({ href }: { href: string }) {
+export function GoogleContinueButton({
+  onError,
+}: {
+  onError?: (message: string) => void;
+}) {
+  const [redirecting, setRedirecting] = useState(false);
+
+  async function handleGoogleSignIn() {
+    setRedirecting(true);
+    try {
+      const callbackURL = `${window.location.origin}/profile`;
+      const result = await authClient.signIn.social({
+        provider: "google",
+        callbackURL,
+      });
+      if (result.error) {
+        onError?.(result.error.message ?? "Google Sign-In is unavailable.");
+        setRedirecting(false);
+      }
+    } catch {
+      onError?.("Unable to start Google Sign-In.");
+      setRedirecting(false);
+    }
+  }
+
   return (
-    <a
-      href={href}
-      className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:border-emerald-400/40 hover:bg-white/10"
+    <button
+      type="button"
+      disabled={redirecting}
+      onClick={() => void handleGoogleSignIn()}
+      className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:border-emerald-400/40 hover:bg-white/10 disabled:opacity-60"
     >
       <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
         <path
@@ -49,7 +78,7 @@ export function GoogleContinueButton({ href }: { href: string }) {
           d="M12 10.2v3.9h5.4c-.2 1.2-1.5 3.6-5.4 3.6-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.1 14.6 2.2 12 2.2 6.6 2.2 2.2 6.6 2.2 12s4.4 9.8 9.8 9.8c5.7 0 9.4-4 9.4-9.6 0-.6-.1-1.1-.2-1.6H12z"
         />
       </svg>
-      Continue with Google
-    </a>
+      {redirecting ? "Connecting to Google..." : "Continue with Google"}
+    </button>
   );
 }

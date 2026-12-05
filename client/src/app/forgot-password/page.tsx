@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { AuthCardShell } from "@/components/auth/AuthCardShell";
-import { forgotPasswordRequest } from "@/lib/authApi";
+import { authClient } from "@/lib/authClient";
 import { ForgotPasswordFormSchema } from "@/types/auth";
 
 export default function ForgotPasswordPage() {
@@ -25,11 +25,16 @@ export default function ForgotPasswordPage() {
 
     setSubmitting(true);
     try {
-      const res = await forgotPasswordRequest(parsed.data.email);
-      if (res.success) {
-        setSentMessage(res.data.message);
+      const { error: resetReqError } = await authClient.requestPasswordReset({
+        email: parsed.data.email,
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+      if (resetReqError) {
+        setError(resetReqError.message ?? "Unable to request password reset.");
       } else {
-        setError(res.error.message);
+        setSentMessage(
+          "If an account exists for that email, a password reset link has been sent."
+        );
       }
     } catch {
       setError("Unable to reach the Express API server.");

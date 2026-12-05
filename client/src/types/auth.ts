@@ -9,9 +9,6 @@ export interface PublicUser {
   phone: string | null;
   emailVerified: boolean;
   role: UserRole;
-  hasPassword: boolean;
-  googleLinked: boolean;
-  createdAt: string;
 }
 
 const PasswordSchema = z
@@ -58,3 +55,8 @@ export const ResetPasswordFormSchema = z
     message: "Passwords do not match",
     path: ["confirmPassword"],
   });
+
+export const ChangePasswordFormSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required"),
+  newPassword: PasswordSchema,
+});

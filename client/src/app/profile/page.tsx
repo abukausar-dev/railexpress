@@ -6,11 +6,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2, ShieldCheck, UserCircle2 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { Navbar } from "@/components/Navbar";
-import { updateProfile } from "@/lib/authApi";
+import { authClient, updateUserProfile } from "@/lib/authClient";
+import { ChangePasswordFormSchema } from "@/types/auth";
 
 export default function ProfilePage() {
   const router = useRouter();
-  const { user, loading, setUser } = useAuth();
+  const { user, loading, refreshUser } = useAuth();
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -37,25 +38,42 @@ export default function ProfilePage() {
     setSaving(true);
 
     try {
-      const res = await updateProfile({
+      const profileRes = await updateUserProfile({
         name: name.trim(),
         phone: phone.trim() ? phone.trim() : null,
-        ...(newPassword
-          ? {
-              currentPassword: currentPassword || undefined,
-              newPassword,
-            }
-          : {}),
       });
 
-      if (res.success) {
-        setUser(res.data.user);
+      if (!profileRes.success) {
+        setError(profileRes.error.message);
+        return;
+      }
+
+      if (newPassword || currentPassword) {
+        const parsedPwd = ChangePasswordFormSchema.safeParse({
+          currentPassword,
+          newPassword,
+        });
+        if (!parsedPwd.success) {
+          setError(parsedPwd.error.issues[0]?.message ?? "Check password fields.");
+          return;
+        }
+
+        const { error: pwdError } = await authClient.changePassword({
+          currentPassword: parsedPwd.data.currentPassword,
+          newPassword: parsedPwd.data.newPassword,
+          revokeOtherSessions: true,
+        });
+        if (pwdError) {
+          setError(pwdError.message ?? "Unable to update password.");
+          return;
+        }
+
         setCurrentPassword("");
         setNewPassword("");
-        setMessage("Profile updated successfully.");
-      } else {
-        setError(res.error.message);
       }
+
+      await refreshUser();
+      setMessage("Profile updated successfully.");
     } catch {
       setError("Unable to reach the Express API server.");
     } finally {
@@ -94,11 +112,6 @@ export default function ProfilePage() {
                   <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
                   {user.role}
                 </span>
-                {user.googleLinked && (
-                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-300">
-                    Google Linked
-                  </span>
-                )}
               </div>
             </div>
 
@@ -131,27 +144,23 @@ export default function ProfilePage() {
               </div>
 
               <div className="border-t border-white/10 pt-5">
-                <h2 className="text-sm font-semibold text-white">
-                  {user.hasPassword ? "Change Password" : "Set Account Password"}
-                </h2>
+                <h2 className="text-sm font-semibold text-white">Change Password</h2>
                 <p className="mt-0.5 text-xs text-slate-400">
-                  Leave blank to keep your existing sign-in credentials.
+                  Leave blank to keep your existing sign-in credentials (for Google-only accounts, use Forgot Password to set one).
                 </p>
 
                 <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {user.hasPassword && (
-                    <div>
-                      <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                        Current Password
-                      </label>
-                      <input
-                        type="password"
-                        value={currentPassword}
-                        onChange={(e) => setCurrentPassword(e.target.value)}
-                        className="w-full rounded-xl border border-white/15 bg-[#091017] px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-400"
-                      />
-                    </div>
-                  )}
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-300">
+                      Current Password
+                    </label>
+                    <input
+                      type="password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      className="w-full rounded-xl border border-white/15 bg-[#091017] px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-400"
+                    />
+                  </div>
                   <div>
                     <label className="mb-1.5 block text-xs font-medium text-slate-300">
                       New Password

@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { AuthCardShell } from "@/components/auth/AuthCardShell";
-import { resetPasswordRequest } from "@/lib/authApi";
+import { authClient } from "@/lib/authClient";
 import { ResetPasswordFormSchema } from "@/types/auth";
 
 function ResetPasswordContent() {
@@ -35,14 +35,15 @@ function ResetPasswordContent() {
 
     setSubmitting(true);
     try {
-      const res = await resetPasswordRequest(
-        parsed.data.token,
-        parsed.data.newPassword
-      );
-      if (res.success) {
-        setDone(true);
+      const { error: resetError } = await authClient.resetPassword({
+        token: parsed.data.token,
+        newPassword: parsed.data.newPassword,
+      });
+
+      if (resetError) {
+        setError(resetError.message ?? "Invalid or expired reset token.");
       } else {
-        setError(res.error.message);
+        setDone(true);
       }
     } catch {
       setError("Unable to reach the Express API server.");

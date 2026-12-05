@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ChangePasswordFormSchema,
   LoginFormSchema,
   RegisterFormSchema,
   ResetPasswordFormSchema,
@@ -108,5 +109,19 @@ describe("client domain helpers and validation", () => {
         confirmPassword: "Password123",
       })
     ).toThrow();
+
+    expect(() =>
+      ChangePasswordFormSchema.parse({
+        currentPassword: "",
+        newPassword: "NewPassword123",
+      })
+    ).toThrow();
+
+    expect(
+      ChangePasswordFormSchema.parse({
+        currentPassword: "OldPassword123",
+        newPassword: "NewPassword123",
+      }).newPassword
+    ).toBe("NewPassword123");
   });
 });

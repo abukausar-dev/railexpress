@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
+import { useAuth } from "@/components/AuthProvider";
 import { AuthCardShell } from "@/components/auth/AuthCardShell";
-import { verifyEmailAccount } from "@/lib/authApi";
+import { authClient } from "@/lib/authClient";
 
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
+  const { refreshUser } = useAuth();
   const urlToken = searchParams.get("token") ?? "";
 
   const [token, setToken] = useState(urlToken);
@@ -21,14 +23,16 @@ function VerifyEmailContent() {
     if (!urlToken) return;
     let active = true;
 
-    verifyEmailAccount(urlToken)
-      .then((res) => {
+    authClient
+      .verifyEmail({ query: { token: urlToken } })
+      .then(async ({ error: verifyError }) => {
         if (!active) return;
-        if (res.success) {
-          setStatus("verified");
-        } else {
+        if (verifyError) {
           setStatus("error");
-          setError(res.error.message);
+          setError(verifyError.message ?? "Invalid or expired verification token.");
+        } else {
+          await refreshUser();
+          setStatus("verified");
         }
       })
       .catch(() => {
@@ -40,7 +44,7 @@ function VerifyEmailContent() {
     return () => {
       active = false;
     };
-  }, [urlToken]);
+  }, [urlToken, refreshUser]);
 
   async function handleManualSubmit(e: FormEvent) {
     e.preventDefault();
@@ -49,12 +53,15 @@ function VerifyEmailContent() {
     setError(null);
 
     try {
-      const res = await verifyEmailAccount(token.trim());
-      if (res.success) {
-        setStatus("verified");
-      } else {
+      const { error: verifyError } = await authClient.verifyEmail({
+        query: { token: token.trim() },
+      });
+      if (verifyError) {
         setStatus("error");
-        setError(res.error.message);
+        setError(verifyError.message ?? "Invalid or expired verification token.");
+      } else {
+        await refreshUser();
+        setStatus("verified");
       }
     } catch {
       setStatus("error");
@@ -80,14 +87,22 @@ function VerifyEmailContent() {
             Email Verified Successfully
           </div>
           <p className="text-slate-200">
-            Your RailExpress account is active. You can sign in now.
+            Your RailExpress account is active. You can continue to your profile or sign in.
           </p>
-          <Link
-            href="/login"
-            className="inline-block rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950"
-          >
-            Continue to Sign In
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href="/profile"
+              className="inline-block rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950"
+            >
+              Go to Profile
+            </Link>
+            <Link
+              href="/login"
+              className="inline-block rounded-xl border border-white/15 px-4 py-2 text-xs font-semibold text-white"
+            >
+              Sign In
+            </Link>
+          </div>
         </div>
       ) : (
         <form onSubmit={handleManualSubmit} className="space-y-3.5">

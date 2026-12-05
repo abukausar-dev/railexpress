@@ -9,30 +9,22 @@ import {
   AuthCardShell,
   GoogleContinueButton,
 } from "@/components/auth/AuthCardShell";
-import {
-  getGoogleOAuthStartUrl,
-  loginAccount,
-  resendVerificationEmail,
-} from "@/lib/authApi";
+import { authClient } from "@/lib/authClient";
 import { LoginFormSchema } from "@/types/auth";
 
 const OAUTH_ERRORS: Record<string, string> = {
-  google_not_configured:
-    "Google Sign-In is not configured on the server yet.",
-  google_oauth_invalid_state:
-    "Google sign-in session expired. Please try again.",
-  google_oauth_failed:
-    "Google sign-in could not be completed. Please try again.",
+  google_not_configured: "Google Sign-In is not configured on the server yet.",
+  unable_to_create_user: "Could not create your Google user account.",
 };
 
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { setUser } = useAuth();
+  const { refreshUser } = useAuth();
 
   const oauthErrorParam = searchParams.get("error");
   const initialError = oauthErrorParam
-    ? (OAUTH_ERRORS[oauthErrorParam] ?? "Sign-in failed.")
+    ? (OAUTH_ERRORS[oauthErrorParam] ?? "Sign-in could not be completed.")
     : null;
 
   const [email, setEmail] = useState("");
@@ -56,16 +48,26 @@ function LoginFormContent() {
 
     setSubmitting(true);
     try {
-      const res = await loginAccount(parsed.data);
-      if (res.success) {
-        setUser(res.data.user);
-        router.push("/profile");
-      } else {
-        setError(res.error.message);
-        if (res.error.code === "EMAIL_NOT_VERIFIED") {
+      const { error: signInError } = await authClient.signIn.email({
+        email: parsed.data.email,
+        password: parsed.data.password,
+      });
+
+      if (signInError) {
+        const message = signInError.message ?? "Invalid email or password.";
+        setError(message);
+        if (
+          signInError.status === 403 ||
+          signInError.code === "EMAIL_NOT_VERIFIED" ||
+          /verify/i.test(message)
+        ) {
           setNeedsVerification(true);
         }
+        return;
       }
+
+      await refreshUser();
+      router.push("/profile");
     } catch {
       setError("Unable to reach the Express API server.");
     } finally {
@@ -77,11 +79,16 @@ function LoginFormContent() {
     if (!email) return;
     setResendMessage(null);
     try {
-      const res = await resendVerificationEmail(email.trim().toLowerCase());
-      if (res.success) {
-        setResendMessage(res.data.message);
+      const { error: sendError } = await authClient.sendVerificationEmail({
+        email: email.trim().toLowerCase(),
+        callbackURL: `${window.location.origin}/login`,
+      });
+      if (sendError) {
+        setError(sendError.message ?? "Unable to resend verification email.");
       } else {
-        setError(res.error.message);
+        setResendMessage(
+          "If an unverified account exists for that email, a verification link has been sent."
+        );
       }
     } catch {
       setError("Unable to resend verification email right now.");
@@ -95,7 +102,7 @@ function LoginFormContent() {
       subtitle="Sign in with your verified email or continue with Google."
     >
       <div className="space-y-4">
-        <GoogleContinueButton href={getGoogleOAuthStartUrl()} />
+        <GoogleContinueButton onError={(msg) => setError(msg)} />
 
         <div className="flex items-center gap-3 text-[11px] uppercase tracking-wider text-slate-500">
           <span className="h-px flex-1 bg-white/10" />

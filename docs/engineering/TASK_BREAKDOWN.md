@@ -11,7 +11,7 @@ flowchart LR
     T101["TSK-0101 (DONE)"] --> T102["TSK-0102 (DONE)"]
     T102 --> T103["TSK-0103 (DONE)"]
     T103 --> T201["TSK-0201 (DONE)"]
-    T201 --> T202["TSK-0202: Better Auth Client"]
+    T201 --> T202["TSK-0202 (DONE)"]
     T201 --> T203["TSK-0203: Seed Alignment"]
     T103 --> T301["TSK-0301: Search API"]
     T103 --> T302["TSK-0302: Seat Map API"]
@@ -123,10 +123,10 @@ flowchart LR
   - **Acceptance criteria:** Users can register, trigger verification email, verify, sign in/out, trigger password reset, launch Google OAuth, and update profile name/phone.
   - **Testing requirements:** Client `typecheck`, `lint`, `vitest` form validation tests, and `next build`.
   - **Priority:** `P0`
-  - **Status:** `READY` (`TSK-0201` complete)
+  - **Status:** `DONE`
   - **Subtasks:**
-    - `ST-0202-1` Add `better-auth/react` client and update `AuthProvider` + `Navbar`.
-    - `ST-0202-2` Wire `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`, and `/profile` to Better Auth client actions.
+    - `ST-0202-1` Add `better-auth/react` client and update `AuthProvider` + `Navbar` (`DONE`).
+    - `ST-0202-2` Wire `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`, and `/profile` to Better Auth client actions (`DONE`).
 
 ### FT-06: Seeded Demo Users Alignment *(US-004, US-008)*
 - **TSK-0203 — Align `seed.ts` Demo Accounts with Better Auth Schema**
@@ -389,7 +389,6 @@ flowchart LR
 ## Next Runnable Implementation Tasks
 
 > [!IMPORTANT]
-> **`TSK-0201` is `DONE`.** The following tasks are now `READY`:
-> - **`TSK-0202` (Client — Recommended Next):** Migrate Client AuthContext, Navbar & Auth Pages to Better Auth React Client (`client/`).
-> - **`TSK-0203` (Server — Parallelizable with `TSK-0202`):** Align `seed.ts` Demo Accounts with Better Auth Schema (`server/src/db/seed.ts`).
-> - **`TSK-0301` (Server) & `TSK-0303` (Client):** Multi-Stop Search API & Client `/search` UI.
+> **`TSK-0202` is `DONE`.** The following tasks are now `READY`:
+> - **`TSK-0203` (Server — Recommended Next):** Align `seed.ts` Demo Accounts with Better Auth Schema (`server/src/db/seed.ts`).
+> - **`TSK-0301` (Server) & `TSK-0303` (Client — Parallelizable):** Multi-Stop Search API & Client `/search` Results UI.
