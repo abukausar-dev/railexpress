@@ -49,6 +49,10 @@ export function getDb(): Db {
   return dbInstance;
 }
 
+export function resolveRequestDb(req: { app?: { locals?: { db?: Db } } }): Db {
+  return req.app?.locals?.db ?? getDb();
+}
+
 export function getMongoClient(): MongoClient {
   if (!clientInstance) {
     throw new AppError(

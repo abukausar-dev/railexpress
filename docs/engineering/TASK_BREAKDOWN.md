@@ -13,7 +13,7 @@ flowchart LR
     T103 --> T201["TSK-0201 (DONE)"]
     T201 --> T202["TSK-0202 (DONE)"]
     T201 --> T203["TSK-0203 (DONE)"]
-    T103 --> T301["TSK-0301: Search API"]
+    T103 --> T301["TSK-0301 (DONE)"]
     T103 --> T302["TSK-0302: Seat Map API"]
     T301 --> T303["TSK-0303: Client Search UI"]
     T302 --> T304["TSK-0304: 3D Cutaway + 2D Seat UI"]
@@ -156,10 +156,10 @@ flowchart LR
   - **Acceptance criteria:** Intermediate legs (e.g., `DAC → BB`, `BB → CGP`) return accurate segment distances/fares and exclude trips whose boarding stop departed or is `< 30m` away (or flag `bookable: false` cleanly per spec).
   - **Testing requirements:** Vitest + Supertest tests for invalid dates, `from === to`, intermediate leg matching, and multi-stop seat count updates when a sub-leg is booked.
   - **Priority:** `P0`
-  - **Status:** `READY` (`TSK-0103` complete)
+  - **Status:** `DONE`
   - **Subtasks:**
-    - `ST-0301-1` Add Zod search DTOs and `GET /api/stations`.
-    - `ST-0301-2` Implement multi-stop segment search service and `GET /api/trains/search` + tests.
+    - `ST-0301-1` Add Zod search DTOs and `GET /api/stations` (`DONE`).
+    - `ST-0301-2` Implement multi-stop segment search service and `GET /api/trains/search` + tests (`DONE`).
 
 ### FT-08: Trip Coach & Seat Availability API *(FR-004)*
 - **TSK-0302 — Implement `GET /api/trips/:tripId/seats`**
@@ -171,7 +171,7 @@ flowchart LR
   - **Acceptance criteria:** Returns `400` on invalid stop indices, `404` on unknown trip, and accurate status per seat for the exact requested leg.
   - **Testing requirements:** Supertest verification comparing overlapping vs. non-overlapping stop queries on the same trip.
   - **Priority:** `P0`
-  - **Status:** `BLOCKED` (waiting on `TSK-0103`, `TSK-0301`)
+  - **Status:** `READY` (`TSK-0103`, `TSK-0301` complete)
   - **Subtasks:**
     - `ST-0302-1` Implement `tripSeatService` grouping seats by coach with segment availability.
     - `ST-0302-2` Mount `GET /api/trips/:tripId/seats` and add Supertest coverage.
@@ -389,6 +389,6 @@ flowchart LR
 ## Next Runnable Implementation Tasks
 
 > [!IMPORTANT]
-> **Milestone `M2` is complete (`TSK-0201`, `TSK-0202`, `TSK-0203` are `DONE`).** The following `M3` tasks are now `READY`:
-> - **`TSK-0301` (Server — Recommended Next):** Implement `GET /api/stations` & `GET /api/trains/search`.
-> - **`TSK-0303` (Client — Parallelizable with `TSK-0301`):** Wire Search Widget to `/search` Results & Stop Timeline UI.
+> **`TSK-0301` is `DONE`.** The following `M3` tasks are now `READY`:
+> - **`TSK-0303` (Client — Recommended Next):** Wire Search Widget to `/search` Results & Stop Timeline UI (paired with Light/Dark theme + elevated modern UI polish).
+> - **`TSK-0302` (Server — Parallelizable with `TSK-0303`):** Implement `GET /api/trips/:tripId/seats`.

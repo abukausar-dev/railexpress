@@ -3,15 +3,19 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
+import type { Db } from "mongodb";
 import { getAuth, type RailExpressAuth } from "./auth/betterAuth.js";
 import { getEnv } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
 import { createRateLimiter } from "./middlewares/rateLimit.js";
 import { healthRouter } from "./routes/health.js";
 import { profileRouter } from "./routes/profile.js";
+import { stationsRouter } from "./routes/stations.js";
+import { trainsRouter } from "./routes/trains.js";
 
 export interface CreateAppOptions {
   auth?: RailExpressAuth;
+  db?: Db;
 }
 
 export function createApp(options: CreateAppOptions = {}) {
@@ -20,6 +24,9 @@ export function createApp(options: CreateAppOptions = {}) {
 
   if (options.auth) {
     app.locals.auth = options.auth;
+  }
+  if (options.db) {
+    app.locals.db = options.db;
   }
 
   app.use(helmet());
@@ -48,6 +55,8 @@ export function createApp(options: CreateAppOptions = {}) {
 
   app.use("/api/health", healthRouter);
   app.use("/api/profile", profileRouter);
+  app.use("/api/stations", stationsRouter);
+  app.use("/api/trains", trainsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
