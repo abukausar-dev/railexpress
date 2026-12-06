@@ -59,17 +59,17 @@ function ResetPasswordContent() {
       subtitle="Choose a strong new password (8+ characters with letters and numbers)."
     >
       {done ? (
-        <div className="space-y-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-100">
-          <div className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
+        <div className="space-y-4 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 text-xs text-emerald-900 dark:text-emerald-100">
+          <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
             <CheckCircle2 className="h-5 w-5" />
             Password Updated
           </div>
-          <p className="text-slate-200">
+          <p className="text-slate-700 dark:text-slate-200">
             Your password has been reset and existing sessions cleared.
           </p>
           <Link
             href="/login"
-            className="inline-block rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950"
+            className="inline-block rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white dark:bg-emerald-500 dark:text-slate-950"
           >
             Sign In with New Password
           </Link>
@@ -77,7 +77,7 @@ function ResetPasswordContent() {
       ) : (
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
               Reset Token
             </label>
             <input
@@ -85,13 +85,13 @@ function ResetPasswordContent() {
               value={token}
               onChange={(e) => setToken(e.target.value)}
               placeholder="Paste reset token"
-              className="w-full rounded-xl border border-white/15 bg-[#091017] px-3.5 py-2 text-sm text-white outline-none focus:border-emerald-400"
+              className="rail-input"
               required
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
               New Password
             </label>
             <input
@@ -99,13 +99,13 @@ function ResetPasswordContent() {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="8+ chars with letters & numbers"
-              className="w-full rounded-xl border border-white/15 bg-[#091017] px-3.5 py-2 text-sm text-white outline-none focus:border-emerald-400"
+              className="rail-input"
               required
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-slate-300">
+            <label className="mb-1 block text-xs font-semibold text-slate-700 dark:text-slate-300">
               Confirm New Password
             </label>
             <input
@@ -113,13 +113,13 @@ function ResetPasswordContent() {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Re-enter new password"
-              className="w-full rounded-xl border border-white/15 bg-[#091017] px-3.5 py-2 text-sm text-white outline-none focus:border-emerald-400"
+              className="rail-input"
               required
             />
           </div>
 
           {error && (
-            <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200">
+            <p className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-800 dark:text-amber-200">
               {error}
             </p>
           )}
@@ -127,7 +127,7 @@ function ResetPasswordContent() {
           <button
             type="submit"
             disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-500 disabled:opacity-60 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             Reset Password
@@ -142,7 +142,7 @@ export default function ResetPasswordPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#06090c] text-xs text-slate-400">
+        <div className="flex min-h-screen items-center justify-center bg-[var(--background)] text-xs text-slate-500 dark:text-slate-400">
           Loading password reset...
         </div>
       }

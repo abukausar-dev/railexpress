@@ -1,13 +1,44 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  --background: #f4f7f5;
+  --foreground: #0f172a;
+  --muted: #475569;
+  --surface: rgba(255, 255, 255, 0.9);
+  --surface-elevated: #ffffff;
+  --surface-subtle: #edf3ef;
+  --border-subtle: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.16);
+  --accent-emerald: #059669;
+  --accent-amber: #d97706;
+  --grid-line: rgba(5, 150, 105, 0.065);
+  --card-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 14px 36px -14px rgba(15, 23, 42, 0.1);
+}
+
+.dark {
   --background: #06090c;
-  --surface: #0b1117;
-  --surface-elevated: #101922;
   --foreground: #f4f7f6;
   --muted: #94a3b8;
-  --emerald-glow: rgba(16, 185, 129, 0.22);
-  --amber-glow: rgba(245, 158, 11, 0.16);
+  --surface: rgba(12, 19, 27, 0.82);
+  --surface-elevated: #101922;
+  --surface-subtle: #0b1219;
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --accent-emerald: #10b981;
+  --accent-amber: #f59e0b;
+  --grid-line: rgba(16, 185, 129, 0.06);
+  --card-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.05) inset,
+    0 20px 44px -18px rgba(0, 0, 0, 0.65);
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
 html {
@@ -17,18 +48,60 @@ html {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
+  transition: background-color 220ms ease, color 220ms ease;
 }
 
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+}
+
+.surface-card,
 .glass-panel {
-  background: linear-gradient(180deg, rgba(16, 25, 34, 0.82) 0%, rgba(9, 14, 20, 0.9) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--card-shadow);
   backdrop-filter: blur(18px);
+}
+
+.surface-subtle {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.rail-input {
+  width: 100%;
+  border-radius: 0.85rem;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-elevated);
+  color: var(--foreground);
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  outline: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+
+.rail-input::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+.rail-input:focus {
+  border-color: var(--accent-emerald);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
 }
 
 .rail-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(16, 185, 129, 0.06) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(16, 185, 129, 0.06) 1px, transparent 1px);
-  background-size: 48px 48px;
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }

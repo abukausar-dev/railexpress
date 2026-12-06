@@ -1,31 +1,74 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeftRight, Calendar, MapPin, Search, Sparkles } from "lucide-react";
+import {
+  buildSearchPath,
+  fetchStations,
+  getDhakaDatePlusDays,
+  getDhakaYmd,
+} from "@/lib/searchApi";
 import { BANGLADESH_STATIONS } from "@/lib/stations";
 import { SeatClassSchema, type SeatClass } from "@/types/api";
 import {
   SEAT_CLASS_META,
   TrainSearchQuerySchema,
+  type StationOption,
   type TrainSearchQuery,
 } from "@/types/railway";
 
 interface SearchWidgetProps {
-  onSearchPreview?: (query: TrainSearchQuery) => void;
+  initialQuery?: Partial<TrainSearchQuery>;
+  compact?: boolean;
 }
 
-function getDefaultTomorrowDate(): string {
-  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  return tomorrow.toISOString().slice(0, 10);
-}
+export function SearchWidget({ initialQuery, compact = false }: SearchWidgetProps) {
+  const router = useRouter();
+  const minDate = getDhakaYmd();
+  const maxDate = getDhakaDatePlusDays(10);
+  const defaultDate = getDhakaDatePlusDays(1);
 
-export function SearchWidget({ onSearchPreview }: SearchWidgetProps) {
-  const [from, setFrom] = useState("DAC");
-  const [to, setTo] = useState("CGP");
-  const [date, setDate] = useState(getDefaultTomorrowDate);
-  const [seatClass, setSeatClass] = useState<SeatClass | "">("");
+  const [stations, setStations] = useState<StationOption[]>(BANGLADESH_STATIONS);
+  const [from, setFrom] = useState(initialQuery?.from ?? "DAC");
+  const [to, setTo] = useState(initialQuery?.to ?? "CGP");
+  const [date, setDate] = useState(initialQuery?.date ?? defaultDate);
+  const [seatClass, setSeatClass] = useState<SeatClass | "">(
+    initialQuery?.seatClass ?? ""
+  );
   const [error, setError] = useState<string | null>(null);
-  const [submittedQuery, setSubmittedQuery] = useState<TrainSearchQuery | null>(null);
+
+  useEffect(() => {
+    if (initialQuery?.from) setFrom(initialQuery.from);
+    if (initialQuery?.to) setTo(initialQuery.to);
+    if (initialQuery?.date) setDate(initialQuery.date);
+    if (initialQuery?.seatClass !== undefined) {
+      setSeatClass(initialQuery.seatClass ?? "");
+    }
+  }, [initialQuery?.from, initialQuery?.to, initialQuery?.date, initialQuery?.seatClass]);
+
+  useEffect(() => {
+    let active = true;
+    fetchStations()
+      .then((res) => {
+        if (!active || !res.success || res.data.stations.length === 0) return;
+        setStations(
+          res.data.stations.map((s) => ({
+            code: s.code,
+            name: s.name,
+            city: s.city,
+            division: s.division,
+          }))
+        );
+      })
+      .catch(() => {
+        // Retain static Bangladesh stations fallback if API is momentarily unreachable
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function handleSwap() {
     setFrom(to);
@@ -50,39 +93,44 @@ export function SearchWidget({ onSearchPreview }: SearchWidgetProps) {
     }
 
     setError(null);
-    setSubmittedQuery(parsed.data);
-    onSearchPreview?.(parsed.data);
+    router.push(buildSearchPath(parsed.data));
   }
 
   return (
-    <section id="search" className="glass-panel rounded-2xl p-5 shadow-2xl sm:p-6">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold text-white">
-            Multi-Stop Route Search
-          </h2>
-          <p className="text-xs text-slate-400">
-            Book full corridors or intermediate stations (e.g., Dhaka → Brahmanbaria → Chattogram)
-          </p>
+    <section
+      id="search"
+      className={`surface-card rounded-3xl ${compact ? "p-4 sm:p-5" : "p-5 sm:p-7"}`}
+    >
+      {!compact && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+              Multi-Stop Route Search
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Book full corridors or intermediate stations (e.g., Dhaka → Brahmanbaria → Chattogram)
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-500/20 dark:text-emerald-300">
+            <Sparkles className="h-3.5 w-3.5" />
+            Segment-Aware BDT Pricing
+          </span>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300 ring-1 ring-emerald-400/20">
-          <Sparkles className="h-3 w-3" />
-          Segment-Aware Pricing
-        </span>
-      </div>
+      )}
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 md:grid-cols-12">
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3.5 md:grid-cols-12">
         <div className="md:col-span-3">
-          <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-300">
-            <MapPin className="h-3.5 w-3.5 text-emerald-400" />
+          <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <MapPin className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             From Station
           </label>
           <select
             value={from}
             onChange={(e) => setFrom(e.target.value)}
-            className="w-full rounded-xl border border-white/15 bg-[#091017] px-3 py-2.5 text-sm text-white outline-none transition focus:border-emerald-400"
+            className="rail-input"
+            aria-label="From Station"
           >
-            {BANGLADESH_STATIONS.map((station) => (
+            {stations.map((station) => (
               <option key={station.code} value={station.code}>
                 {station.name} ({station.code})
               </option>
@@ -96,23 +144,24 @@ export function SearchWidget({ onSearchPreview }: SearchWidgetProps) {
             onClick={handleSwap}
             title="Swap origin and destination"
             aria-label="Swap origin and destination"
-            className="flex h-[42px] w-full items-center justify-center rounded-xl border border-white/15 bg-white/5 text-slate-300 transition hover:border-emerald-400/50 hover:text-emerald-300 md:w-[42px]"
+            className="group flex h-[42px] w-full items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:border-emerald-500/50 hover:bg-emerald-500/10 hover:text-emerald-700 md:w-[42px] dark:border-white/15 dark:bg-white/5 dark:text-slate-300 dark:hover:border-emerald-400/50 dark:hover:text-emerald-300"
           >
-            <ArrowLeftRight className="h-4 w-4" />
+            <ArrowLeftRight className="h-4 w-4 transition-transform duration-200 group-hover:rotate-180" />
           </button>
         </div>
 
         <div className="md:col-span-3">
-          <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-300">
-            <MapPin className="h-3.5 w-3.5 text-amber-400" />
+          <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <MapPin className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
             To Station
           </label>
           <select
             value={to}
             onChange={(e) => setTo(e.target.value)}
-            className="w-full rounded-xl border border-white/15 bg-[#091017] px-3 py-2.5 text-sm text-white outline-none transition focus:border-emerald-400"
+            className="rail-input"
+            aria-label="To Station"
           >
-            {BANGLADESH_STATIONS.map((station) => (
+            {stations.map((station) => (
               <option key={station.code} value={station.code}>
                 {station.name} ({station.code})
               </option>
@@ -121,26 +170,30 @@ export function SearchWidget({ onSearchPreview }: SearchWidgetProps) {
         </div>
 
         <div className="md:col-span-2">
-          <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-300">
-            <Calendar className="h-3.5 w-3.5 text-emerald-400" />
+          <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <Calendar className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             Journey Date
           </label>
           <input
             type="date"
+            min={minDate}
+            max={maxDate}
             value={date}
             onChange={(e) => setDate(e.target.value)}
-            className="w-full rounded-xl border border-white/15 bg-[#091017] px-3 py-2.5 text-sm text-white outline-none transition focus:border-emerald-400"
+            className="rail-input"
+            aria-label="Journey Date"
           />
         </div>
 
         <div className="md:col-span-2">
-          <label className="mb-1.5 block text-xs font-medium text-slate-300">
+          <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
             Seat Class
           </label>
           <select
             value={seatClass}
             onChange={(e) => setSeatClass(e.target.value as SeatClass | "")}
-            className="w-full rounded-xl border border-white/15 bg-[#091017] px-3 py-2.5 text-sm text-white outline-none transition focus:border-emerald-400"
+            className="rail-input"
+            aria-label="Seat Class"
           >
             <option value="">All Classes</option>
             {SeatClassSchema.options.map((sc) => (
@@ -154,7 +207,8 @@ export function SearchWidget({ onSearchPreview }: SearchWidgetProps) {
         <div className="flex items-end md:col-span-1">
           <button
             type="submit"
-            className="flex h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
+            aria-label="Search Trains"
+            className="flex h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-sm shadow-emerald-600/25 transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
           >
             <Search className="h-4 w-4" />
             <span className="md:hidden">Search Trains</span>
@@ -163,23 +217,9 @@ export function SearchWidget({ onSearchPreview }: SearchWidgetProps) {
       </form>
 
       {error && (
-        <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-300">
+        <p className="mt-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs font-medium text-amber-800 dark:text-amber-300">
           {error}
         </p>
-      )}
-
-      {submittedQuery && !error && (
-        <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-200">
-          Search validated for{" "}
-          <span className="font-semibold text-white">
-            {submittedQuery.from} → {submittedQuery.to}
-          </span>{" "}
-          on <span className="font-semibold text-white">{submittedQuery.date}</span>
-          {submittedQuery.seatClass
-            ? ` (${SEAT_CLASS_META[submittedQuery.seatClass].label})`
-            : ""}
-          . Live MongoDB trip inventory & 3D seat selection connect in Phases 3–5.
-        </div>
       )}
     </section>
   );

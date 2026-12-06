@@ -13,6 +13,13 @@ import {
   SEAT_LOCK_MINUTES,
 } from "../src/types/api";
 import {
+  buildSearchPath,
+  formatDhakaTime,
+  formatDurationLabel,
+  getDhakaDatePlusDays,
+  getDhakaYmd,
+} from "../src/lib/searchApi";
+import {
   TrainSearchQuerySchema,
   calculateRefundTier,
   formatBDT,
@@ -123,5 +130,27 @@ describe("client domain helpers and validation", () => {
         newPassword: "NewPassword123",
       }).newPassword
     ).toBe("NewPassword123");
+  });
+
+  it("builds search paths and formats Asia/Dhaka schedule clocks cleanly", () => {
+    expect(
+      buildSearchPath({ from: "dac", to: "bb", date: "2026-12-08" })
+    ).toBe("/search?from=DAC&to=BB&date=2026-12-08");
+
+    expect(
+      buildSearchPath({
+        from: "DAC",
+        to: "CGP",
+        date: "2026-12-08",
+        seatClass: "AC_CHAIR",
+      })
+    ).toBe("/search?from=DAC&to=CGP&date=2026-12-08&seatClass=AC_CHAIR");
+
+    const sampleInstant = new Date("2026-12-06T19:00:00Z"); // 2026-12-07 01:00+06:00
+    expect(getDhakaYmd(sampleInstant)).toBe("2026-12-07");
+    expect(getDhakaDatePlusDays(2, sampleInstant)).toBe("2026-12-09");
+    expect(formatDhakaTime("2026-12-06T01:00:00.000Z")).toBe("07:00");
+    expect(formatDurationLabel(315)).toBe("5h 15m");
+    expect(formatDurationLabel(45)).toBe("45m");
   });
 });

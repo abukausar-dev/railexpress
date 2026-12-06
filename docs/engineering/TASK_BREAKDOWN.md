@@ -15,7 +15,7 @@ flowchart LR
     T201 --> T203["TSK-0203 (DONE)"]
     T103 --> T301["TSK-0301 (DONE)"]
     T103 --> T302["TSK-0302: Seat Map API"]
-    T301 --> T303["TSK-0303: Client Search UI"]
+    T301 --> T303["TSK-0303 (DONE)"]
     T302 --> T304["TSK-0304: 3D Cutaway + 2D Seat UI"]
     T201 --> T401["TSK-0401: Atomic Holds API"]
     T103 --> T401
@@ -186,10 +186,10 @@ flowchart LR
   - **Acceptance criteria:** Submitting search navigates to `/search?from=...&to=...&date=...`, displays station names from `/api/stations`, renders segment fares and seat counts, and links each result to `/trips/[tripId]?fromStop=...&toStop=...`.
   - **Testing requirements:** Client Vitest query-builder tests + `typecheck`, `lint`, `next build`.
   - **Priority:** `P0`
-  - **Status:** `READY` *(Parallelizable with `TSK-0201`)*
+  - **Status:** `DONE`
   - **Subtasks:**
-    - `ST-0303-1` Add client station/search DTOs and `searchApi.ts`.
-    - `ST-0303-2` Update `SearchWidget` navigation and implement `/search` results + timeline UI.
+    - `ST-0303-1` Add client station/search DTOs and `searchApi.ts` (`DONE`).
+    - `ST-0303-2` Update `SearchWidget` navigation, dual Light/Dark modern UI theme, and `/search` results + timeline UI (`DONE`).
 
 ### FT-10: Interactive 3D Cutaway Coach & 2D Toggle *(US-002, FR-004, NFR-004)*
 - **TSK-0304 — Build Interactive 3D Cutaway Coach with Clickable Seats & 2D Grid Toggle**
@@ -389,6 +389,6 @@ flowchart LR
 ## Next Runnable Implementation Tasks
 
 > [!IMPORTANT]
-> **`TSK-0301` is `DONE`.** The following `M3` tasks are now `READY`:
-> - **`TSK-0303` (Client — Recommended Next):** Wire Search Widget to `/search` Results & Stop Timeline UI (paired with Light/Dark theme + elevated modern UI polish).
-> - **`TSK-0302` (Server — Parallelizable with `TSK-0303`):** Implement `GET /api/trips/:tripId/seats`.
+> **`TSK-0301` & `TSK-0303` are `DONE`.** The following `M3` tasks are next:
+> - **`TSK-0302` (Server — Recommended Next):** Implement `GET /api/trips/:tripId/seats` (`server/`).
+> - **`TSK-0304` (Client — Blocked by `TSK-0302`):** Interactive 3D Cutaway Coach with clickable seats & 2D grid toggle (`/trips/[tripId]`).

@@ -31,18 +31,22 @@ export function ApiStatusBadge() {
   }, []);
 
   return (
-    <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/50 px-3.5 py-1.5 text-xs">
-      <Activity className="h-3.5 w-3.5 text-emerald-400" />
-      <span className="text-slate-300">API:</span>
+    <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/90 px-3.5 py-1 text-xs shadow-xs backdrop-blur-sm dark:border-white/10 dark:bg-white/5">
+      <Activity className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+      <span className="text-slate-500 dark:text-slate-400">System:</span>
       {health ? (
-        <span className="font-semibold text-emerald-300">
-          Online • v{health.version} ({health.environment}
-          {health.database ? ` · DB: ${health.database}` : ""})
+        <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+          Online • v{health.version}
+          {health.database ? ` · DB ${health.database}` : ""}
         </span>
       ) : statusError ? (
-        <span className="font-semibold text-amber-300">{statusError}</span>
+        <span className="font-semibold text-amber-700 dark:text-amber-300">
+          {statusError}
+        </span>
       ) : (
-        <span className="font-semibold text-slate-400">Checking...</span>
+        <span className="font-semibold text-slate-500 dark:text-slate-400">
+          Checking...
+        </span>
       )}
     </div>
   );

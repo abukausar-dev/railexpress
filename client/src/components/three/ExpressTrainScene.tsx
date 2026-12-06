@@ -4,6 +4,7 @@ import { useRef } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, RoundedBox, Sparkles } from "@react-three/drei";
 import type { Group } from "three";
+import { useTheme } from "@/components/ThemeProvider";
 
 const SLEEPER_POSITIONS = Array.from({ length: 24 }, (_, idx) => -11.5 + idx * 1.0);
 const WINDOW_OFFSETS = [-1.5, -0.75, 0, 0.75, 1.5];
@@ -18,7 +19,7 @@ function BogieWheel({ position }: { position: [number, number, number] }) {
   );
 }
 
-function ExpressTrainModel() {
+function ExpressTrainModel({ isDark }: { isDark: boolean }) {
   const trainGroupRef = useRef<Group>(null);
   const trackPulseRef = useRef<Group>(null);
 
@@ -37,7 +38,7 @@ function ExpressTrainModel() {
       {/* Track Bed & Ballast */}
       <mesh position={[0, -0.28, 0]} receiveShadow>
         <boxGeometry args={[28, 0.16, 3.2]} />
-        <meshStandardMaterial color="#0b1218" roughness={0.95} />
+        <meshStandardMaterial color={isDark ? "#0b1218" : "#c7d6cf"} roughness={0.92} />
       </mesh>
 
       {/* Railway Sleepers */}
@@ -45,7 +46,7 @@ function ExpressTrainModel() {
         {SLEEPER_POSITIONS.map((x) => (
           <mesh key={x} position={[x, -0.17, 0]} receiveShadow>
             <boxGeometry args={[0.24, 0.08, 1.9]} />
-            <meshStandardMaterial color="#1e293b" roughness={0.85} />
+            <meshStandardMaterial color={isDark ? "#1e293b" : "#64748b"} roughness={0.85} />
           </mesh>
         ))}
       </group>
@@ -208,6 +209,10 @@ function ExpressTrainModel() {
 }
 
 export function ExpressTrainScene() {
+  const { theme, mounted } = useTheme();
+  const isDark = mounted ? theme === "dark" : false;
+  const stageColor = isDark ? "#070c11" : "#e6f0ec";
+
   return (
     <Canvas
       shadows
@@ -215,14 +220,14 @@ export function ExpressTrainScene() {
       camera={{ position: [5.4, 2.5, 6.4], fov: 40 }}
       className="h-full w-full"
     >
-      <color attach="background" args={["#070c11"]} />
-      <fog attach="fog" args={["#070c11", 10, 24]} />
+      <color attach="background" args={[stageColor]} />
+      <fog attach="fog" args={[stageColor, 10, 24]} />
 
-      <ambientLight intensity={0.65} />
-      <directionalLight position={[6, 8, 5]} intensity={1.8} color="#ecfdf5" castShadow />
-      <directionalLight position={[-6, 4, -4]} intensity={0.8} color="#10b981" />
+      <ambientLight intensity={isDark ? 0.65 : 1.05} />
+      <directionalLight position={[6, 8, 5]} intensity={isDark ? 1.8 : 2.1} color="#ecfdf5" castShadow />
+      <directionalLight position={[-6, 4, -4]} intensity={isDark ? 0.8 : 0.95} color="#10b981" />
 
-      <ExpressTrainModel />
+      <ExpressTrainModel isDark={isDark} />
 
       <OrbitControls
         enablePan={false}

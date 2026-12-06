@@ -9,7 +9,7 @@ const ExpressTrainScene = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-full w-full items-center justify-center bg-[#070c11] text-xs font-medium text-slate-400">
+      <div className="flex h-full w-full items-center justify-center bg-[#e6f0ec] text-xs font-medium text-slate-600 dark:bg-[#070c11] dark:text-slate-400">
         Initializing Three.js 3D Engine...
       </div>
     ),
@@ -39,21 +39,21 @@ class WebGLErrorBoundary extends Component<
 
 function SchematicFallback({ reason }: { reason?: string }) {
   return (
-    <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[#071117] via-[#06090c] to-[#081c17] p-6 text-center">
-      <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-400/30 bg-emerald-500/10">
-        <TrainFront className="h-8 w-8 text-emerald-400" />
+    <div className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-[#e7f3ee] via-[#f4faf7] to-[#dcf0e7] p-6 text-center dark:from-[#071117] dark:via-[#06090c] dark:to-[#081c17]">
+      <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/15 shadow-sm">
+        <TrainFront className="h-8 w-8 text-emerald-600 dark:text-emerald-400" />
       </div>
-      <p className="mt-4 text-sm font-semibold text-white">
+      <p className="font-display mt-4 text-sm font-bold text-slate-900 dark:text-white">
         RailExpress 2D Schematic View
       </p>
-      <p className="mt-1 max-w-xs text-xs text-slate-400">
+      <p className="mt-1 max-w-xs text-xs text-slate-600 dark:text-slate-400">
         {reason ?? "Switched to low-power 2D mode. Toggle Interactive 3D anytime."}
       </p>
-      <div className="mt-6 flex items-center gap-2">
-        {["Locomotive", "KA (AC Berth)", "KHA (AC Chair)", "GA (Shovan)"].map((coach) => (
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+        {["Locomotive", "KA (AC Berth)", "KHA (AC Chair)", "GA (First)"].map((coach) => (
           <span
             key={coach}
-            className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-emerald-300"
+            className="rounded-lg border border-emerald-600/20 bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 shadow-xs dark:border-white/10 dark:bg-white/5 dark:text-emerald-300"
           >
             {coach}
           </span>
@@ -80,25 +80,25 @@ export function HeroTrainViewer() {
   const show3D = use3D && webglReady !== false;
 
   return (
-    <div className="relative h-[320px] w-full overflow-hidden rounded-2xl border border-white/10 bg-[#070c11] shadow-2xl sm:h-[380px]">
-      <div className="pointer-events-none absolute left-4 top-4 z-10 flex items-center gap-2 rounded-full border border-white/10 bg-black/60 px-3 py-1 text-[11px] font-medium text-emerald-300 backdrop-blur-md">
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-        {show3D ? "Interactive Three.js • Drag to orbit" : "2D Schematic Mode"}
+    <div className="surface-card relative h-[330px] w-full overflow-hidden rounded-3xl sm:h-[400px]">
+      <div className="pointer-events-none absolute left-4 top-4 z-10 flex items-center gap-2 rounded-full border border-slate-900/10 bg-white/85 px-3 py-1.5 text-[11px] font-semibold text-emerald-700 shadow-sm backdrop-blur-md dark:border-white/15 dark:bg-black/65 dark:text-emerald-300">
+        <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+        {show3D ? "Interactive 3D • Drag to orbit" : "2D Schematic Mode"}
       </div>
 
       <button
         type="button"
         onClick={() => setUse3D((prev) => !prev)}
-        className="absolute right-4 top-4 z-10 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/65 px-3 py-1 text-[11px] font-medium text-slate-200 backdrop-blur-md transition hover:border-emerald-400/50 hover:text-emerald-300"
+        className="absolute right-4 top-4 z-10 inline-flex items-center gap-1.5 rounded-full border border-slate-900/10 bg-white/90 px-3.5 py-1.5 text-[11px] font-semibold text-slate-700 shadow-sm backdrop-blur-md transition hover:border-emerald-500/50 hover:text-emerald-700 dark:border-white/15 dark:bg-black/65 dark:text-slate-200 dark:hover:border-emerald-400/50 dark:hover:text-emerald-300"
       >
         {show3D ? (
           <>
-            <Layers className="h-3.5 w-3.5 text-emerald-400" />
+            <Layers className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             Switch to 2D
           </>
         ) : (
           <>
-            <Box className="h-3.5 w-3.5 text-emerald-400" />
+            <Box className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             Enable 3D
           </>
         )}

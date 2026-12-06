@@ -76,29 +76,29 @@ function VerifyEmailContent() {
       subtitle="Confirm your email token to activate sign-in and ticket booking."
     >
       {status === "verifying" ? (
-        <div className="flex items-center justify-center gap-2 py-6 text-sm text-slate-300">
-          <Loader2 className="h-5 w-5 animate-spin text-emerald-400" />
+        <div className="flex items-center justify-center gap-2 py-6 text-sm text-slate-600 dark:text-slate-300">
+          <Loader2 className="h-5 w-5 animate-spin text-emerald-600 dark:text-emerald-400" />
           Verifying your token...
         </div>
       ) : status === "verified" ? (
-        <div className="space-y-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-100">
-          <div className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
+        <div className="space-y-4 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 text-xs text-emerald-900 dark:text-emerald-100">
+          <div className="flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
             <CheckCircle2 className="h-5 w-5" />
             Email Verified Successfully
           </div>
-          <p className="text-slate-200">
+          <p className="text-slate-700 dark:text-slate-200">
             Your RailExpress account is active. You can continue to your profile or sign in.
           </p>
           <div className="flex flex-wrap gap-3">
             <Link
               href="/profile"
-              className="inline-block rounded-xl bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950"
+              className="inline-block rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white dark:bg-emerald-500 dark:text-slate-950"
             >
               Go to Profile
             </Link>
             <Link
               href="/login"
-              className="inline-block rounded-xl border border-white/15 px-4 py-2 text-xs font-semibold text-white"
+              className="inline-block rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 dark:border-white/15 dark:bg-transparent dark:text-white"
             >
               Sign In
             </Link>
@@ -107,7 +107,7 @@ function VerifyEmailContent() {
       ) : (
         <form onSubmit={handleManualSubmit} className="space-y-3.5">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-300">
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
               Verification Token
             </label>
             <input
@@ -115,20 +115,20 @@ function VerifyEmailContent() {
               value={token}
               onChange={(e) => setToken(e.target.value)}
               placeholder="Paste verification token from your email"
-              className="w-full rounded-xl border border-white/15 bg-[#091017] px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-400"
+              className="rail-input"
               required
             />
           </div>
 
           {error && (
-            <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-200">
+            <p className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-800 dark:text-amber-200">
               {error}
             </p>
           )}
 
           <button
             type="submit"
-            className="w-full rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
+            className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
           >
             Verify Email
           </button>
@@ -142,7 +142,7 @@ export default function VerifyEmailPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#06090c] text-xs text-slate-400">
+        <div className="flex min-h-screen items-center justify-center bg-[var(--background)] text-xs text-slate-500 dark:text-slate-400">
           Loading verification...
         </div>
       }

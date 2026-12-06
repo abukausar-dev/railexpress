@@ -18,19 +18,19 @@ export function AuthCardShell({
   children,
 }: AuthCardShellProps) {
   return (
-    <div className="min-h-screen bg-[#06090c] text-[#f4f7f6]">
+    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
       <Navbar />
-      <main className="relative flex min-h-[calc(100vh-65px)] items-center justify-center px-4 py-12">
-        <div className="rail-grid-bg pointer-events-none absolute inset-0 opacity-50" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-[360px] bg-[radial-gradient(circle_at_50%_15%,rgba(16,185,129,0.16),transparent_60%)]" />
-        <div className="glass-panel relative z-10 w-full max-w-md rounded-2xl p-6 shadow-2xl sm:p-8">
-          <span className="inline-block rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-300">
+      <main className="relative flex min-h-[calc(100vh-69px)] items-center justify-center px-4 py-12">
+        <div className="rail-grid-bg pointer-events-none absolute inset-0 opacity-70" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-[380px] bg-[radial-gradient(circle_at_50%_15%,rgba(16,185,129,0.14),transparent_60%)]" />
+        <div className="surface-card relative z-10 w-full max-w-md rounded-3xl p-6 sm:p-8">
+          <span className="inline-block rounded-full border border-emerald-600/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-700 dark:border-emerald-400/30 dark:text-emerald-300">
             {badge}
           </span>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight text-white">
+          <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             {title}
           </h1>
-          <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
             {subtitle}
           </p>
           <div className="mt-6">{children}</div>
@@ -70,7 +70,7 @@ export function GoogleContinueButton({
       type="button"
       disabled={redirecting}
       onClick={() => void handleGoogleSignIn()}
-      className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:border-emerald-400/40 hover:bg-white/10 disabled:opacity-60"
+      className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition hover:border-emerald-500/40 hover:bg-slate-50 disabled:opacity-60 dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:border-emerald-400/40 dark:hover:bg-white/10"
     >
       <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
         <path
