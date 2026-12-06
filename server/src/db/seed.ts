@@ -2,10 +2,11 @@ import "dotenv/config";
 import type { ObjectId } from "mongodb";
 import type { SeatClass } from "../types/api.js";
 import type { TrainCoachTemplate, TrainStop, TripSeat } from "../types/db.js";
-import { hashPassword } from "../utils/password.js";
+import { getAuth } from "../auth/betterAuth.js";
 import { generateCoachSeats, getDhakaDateParts } from "../utils/segments.js";
 import { getCollections } from "./collections.js";
 import { closeDatabase, connectDatabase } from "./mongo.js";
+import { seedDemoUsers } from "./seedUsers.js";
 
 interface SeedStation {
   code: string;
@@ -258,46 +259,11 @@ export async function runSeed(): Promise<void> {
     }
   }
 
-  // 4. Upsert Demo Users (Admin + Passenger)
-  const adminPasswordHash = await hashPassword("Admin@12345");
-  const passengerPasswordHash = await hashPassword("Passenger@12345");
-
-  await cols.users.updateOne(
-    { email: "admin@railexpress.bd" },
-    {
-      $setOnInsert: {
-        name: "RailExpress Admin",
-        email: "admin@railexpress.bd",
-        phone: "+8801700000001",
-        passwordHash: adminPasswordHash,
-        emailVerified: true,
-        role: "ADMIN",
-        createdAt: now,
-        updatedAt: now,
-      },
-    },
-    { upsert: true }
-  );
-
-  await cols.users.updateOne(
-    { email: "passenger@railexpress.bd" },
-    {
-      $setOnInsert: {
-        name: "Demo Passenger",
-        email: "passenger@railexpress.bd",
-        phone: "+8801700000002",
-        passwordHash: passengerPasswordHash,
-        emailVerified: true,
-        role: "USER",
-        createdAt: now,
-        updatedAt: now,
-      },
-    },
-    { upsert: true }
-  );
+  // 4. Upsert Demo Users via Better Auth schema (user + account)
+  const newDemoUsers = await seedDemoUsers(getAuth());
 
   console.log(
-    `[RailExpress Seed] Stations=${STATIONS.length}, Trains=${trainDocs.length}, NewTrips=${tripsSeeded}, DemoUsers=2`
+    `[RailExpress Seed] Stations=${STATIONS.length}, Trains=${trainDocs.length}, NewTrips=${tripsSeeded}, NewDemoUsers=${newDemoUsers}`
   );
 }
 

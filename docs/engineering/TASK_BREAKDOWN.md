@@ -12,7 +12,7 @@ flowchart LR
     T102 --> T103["TSK-0103 (DONE)"]
     T103 --> T201["TSK-0201 (DONE)"]
     T201 --> T202["TSK-0202 (DONE)"]
-    T201 --> T203["TSK-0203: Seed Alignment"]
+    T201 --> T203["TSK-0203 (DONE)"]
     T103 --> T301["TSK-0301: Search API"]
     T103 --> T302["TSK-0302: Seat Map API"]
     T301 --> T303["TSK-0303: Client Search UI"]
@@ -138,9 +138,9 @@ flowchart LR
   - **Acceptance criteria:** Running `pnpm seed` twice creates no duplicates, and both demo accounts can log in via Better Auth `/api/auth/sign-in/email`.
   - **Testing requirements:** Seed user helper verification in `server/tests/`.
   - **Priority:** `P1`
-  - **Status:** `READY` (`TSK-0103`, `TSK-0201` complete)
+  - **Status:** `DONE`
   - **Subtasks:**
-    - `ST-0203-1` Update `seed.ts` user seeding for Better Auth `user` + `account` collections.
+    - `ST-0203-1` Update `seed.ts` user seeding for Better Auth `user` + `account` collections (`DONE` — extracted idempotent `seedDemoUsers` helper and verified in `auth.test.ts`).
 
 ---
 
@@ -389,6 +389,6 @@ flowchart LR
 ## Next Runnable Implementation Tasks
 
 > [!IMPORTANT]
-> **`TSK-0202` is `DONE`.** The following tasks are now `READY`:
-> - **`TSK-0203` (Server — Recommended Next):** Align `seed.ts` Demo Accounts with Better Auth Schema (`server/src/db/seed.ts`).
-> - **`TSK-0301` (Server) & `TSK-0303` (Client — Parallelizable):** Multi-Stop Search API & Client `/search` Results UI.
+> **Milestone `M2` is complete (`TSK-0201`, `TSK-0202`, `TSK-0203` are `DONE`).** The following `M3` tasks are now `READY`:
+> - **`TSK-0301` (Server — Recommended Next):** Implement `GET /api/stations` & `GET /api/trains/search`.
+> - **`TSK-0303` (Client — Parallelizable with `TSK-0301`):** Wire Search Widget to `/search` Results & Stop Timeline UI.

@@ -5,6 +5,7 @@ import request from "supertest";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { createAuth, type RailExpressAuth } from "../src/auth/betterAuth.js";
+import { DEMO_USERS, seedDemoUsers } from "../src/db/seedUsers.js";
 import {
   requireAdmin,
   requireAuth,
@@ -259,5 +260,60 @@ describe("Better Auth + JWT hybrid authentication (/api/auth)", () => {
     const blocked = await request(limiterApp).get("/limited");
     expect(blocked.status).toBe(429);
     expect(blocked.body.error.code).toBe("RATE_LIMIT_EXCEEDED");
+  });
+
+  it("seeds idempotent demo users into Better Auth schema and signs in with expected RBAC", async () => {
+    const firstRunCount = await seedDemoUsers(auth);
+    const secondRunCount = await seedDemoUsers(auth);
+
+    expect(firstRunCount).toBe(DEMO_USERS.length);
+    expect(secondRunCount).toBe(0);
+
+    const seedApp = express();
+    seedApp.locals.auth = auth;
+    seedApp.all("/api/auth/*splat", (req, res, next) => {
+      return toNodeHandler(auth)(req, res).catch(next);
+    });
+    seedApp.use(express.json());
+    seedApp.get(
+      "/test-admin",
+      requireAuth,
+      requireAdmin,
+      (req: AuthenticatedRequest, res) => {
+        res.json({ role: req.auth?.role });
+      }
+    );
+    seedApp.use(errorHandler);
+
+    const admin = DEMO_USERS.find((u) => u.role === "ADMIN");
+    const passenger = DEMO_USERS.find((u) => u.role === "USER");
+    expect(admin).toBeDefined();
+    expect(passenger).toBeDefined();
+
+    const adminAgent = request.agent(seedApp);
+    const adminSignIn = await adminAgent.post("/api/auth/sign-in/email").send({
+      email: admin!.email,
+      password: admin!.password,
+    });
+    expect(adminSignIn.status).toBe(200);
+    expect(adminSignIn.body.user.role).toBe("ADMIN");
+
+    const adminCheck = await adminAgent.get("/test-admin");
+    expect(adminCheck.status).toBe(200);
+    expect(adminCheck.body.role).toBe("ADMIN");
+
+    const passengerAgent = request.agent(seedApp);
+    const passengerSignIn = await passengerAgent
+      .post("/api/auth/sign-in/email")
+      .send({
+        email: passenger!.email,
+        password: passenger!.password,
+      });
+    expect(passengerSignIn.status).toBe(200);
+    expect(passengerSignIn.body.user.role).toBe("USER");
+
+    const passengerAdminCheck = await passengerAgent.get("/test-admin");
+    expect(passengerAdminCheck.status).toBe(403);
+    expect(passengerAdminCheck.body.error.code).toBe("FORBIDDEN");
   });
 });
