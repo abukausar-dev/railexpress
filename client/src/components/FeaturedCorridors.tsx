@@ -1,15 +1,18 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { ArrowRight, Clock, Route, TrainFront } from "lucide-react";
+import { getDhakaDatePlusDays } from "@/lib/searchApi";
 import { FEATURED_CORRIDORS } from "@/lib/stations";
 import { formatBDT, SEAT_CLASS_META } from "@/types/railway";
 
-function getTomorrowDhakaYmd(): string {
-  const shifted = new Date(Date.now() + 6 * 3_600_000 + 24 * 3_600_000);
-  return shifted.toISOString().slice(0, 10);
-}
-
 export function FeaturedCorridors() {
-  const defaultDate = getTomorrowDhakaYmd();
+  const [defaultDate, setDefaultDate] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDefaultDate(getDhakaDatePlusDays(1));
+  }, []);
 
   return (
     <section id="corridors" className="space-y-7">
@@ -107,7 +110,7 @@ export function FeaturedCorridors() {
               </div>
 
               <Link
-                href={`/search?from=${corridor.fromCode}&to=${corridor.toCode}&date=${defaultDate}`}
+                href={`/search?from=${corridor.fromCode}&to=${corridor.toCode}${defaultDate ? `&date=${defaultDate}` : ""}`}
                 className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-600/25 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-600 hover:text-white dark:border-emerald-400/25 dark:text-emerald-300 dark:hover:bg-emerald-500 dark:hover:text-slate-950"
               >
                 Check Live Schedule

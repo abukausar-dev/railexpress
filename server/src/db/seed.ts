@@ -1,9 +1,10 @@
 import "dotenv/config";
 import type { ObjectId } from "mongodb";
 import type { SeatClass } from "../types/api.js";
-import type { TrainCoachTemplate, TrainStop, TripSeat } from "../types/db.js";
+import type { TrainCoachTemplate, TrainStop } from "../types/db.js";
 import { getAuth } from "../auth/betterAuth.js";
-import { generateCoachSeats, getDhakaDateParts } from "../utils/segments.js";
+import { ensureUpcomingTripsForHorizon } from "../services/tripHorizonService.js";
+import { generateCoachSeats } from "../utils/segments.js";
 import { getCollections } from "./collections.js";
 import { closeDatabase, connectDatabase } from "./mongo.js";
 import { seedDemoUsers } from "./seedUsers.js";
@@ -126,26 +127,6 @@ const TRAINS: SeedTrainInput[] = [
   },
 ];
 
-function buildTripDepartureDate(journeyDate: string, hhmm: string): Date {
-  // Store Bangladesh Standard Time (UTC+06:00) consistently
-  return new Date(`${journeyDate}T${hhmm}:00+06:00`);
-}
-
-function buildTripSeats(coaches: TrainCoachTemplate[]): TripSeat[] {
-  return coaches.flatMap((coach) =>
-    coach.seats.map((seat) => ({
-      seatId: seat.seatId,
-      coachCode: coach.coachCode,
-      seatClass: coach.seatClass,
-      row: seat.row,
-      col: seat.col,
-      isWindow: seat.isWindow,
-      blocked: false,
-      reservations: [],
-    }))
-  );
-}
-
 export async function runSeed(): Promise<void> {
   const db = await connectDatabase();
   const cols = getCollections(db);
@@ -222,48 +203,14 @@ export async function runSeed(): Promise<void> {
     );
   }
 
-  // 3. Upsert Next 7 Days of Trips (preserve existing reservations on re-runs)
-  const trainDocs = await cols.trains.find({ active: true }).toArray();
-  const baseDate = new Date();
-  let tripsSeeded = 0;
-
-  for (let dayOffset = 0; dayOffset < 7; dayOffset += 1) {
-    const d = new Date(baseDate.getTime() + dayOffset * 24 * 60 * 60 * 1000);
-    const { journeyDate, weekday } = getDhakaDateParts(d);
-
-    for (const train of trainDocs) {
-      if (!train._id || !train.runningDays.includes(weekday)) continue;
-
-      const result = await cols.trips.updateOne(
-        { trainId: train._id, journeyDate },
-        {
-          $setOnInsert: {
-            trainId: train._id,
-            trainNumber: train.trainNumber,
-            trainName: train.name,
-            journeyDate,
-            departureAt: buildTripDepartureDate(journeyDate, train.departureTimeHHMM),
-            status: "SCHEDULED",
-            stops: train.stops,
-            ratePerKm: train.ratePerKm,
-            seats: buildTripSeats(train.coaches),
-            createdAt: now,
-            updatedAt: now,
-          },
-        },
-        { upsert: true }
-      );
-      if (result.upsertedCount > 0) {
-        tripsSeeded += 1;
-      }
-    }
-  }
+  // 3. Upsert Next 10+1 Days of Trips matching the search horizon (preserve existing reservations)
+  const tripsSeeded = await ensureUpcomingTripsForHorizon(db);
 
   // 4. Upsert Demo Users via Better Auth schema (user + account)
   const newDemoUsers = await seedDemoUsers(getAuth());
 
   console.log(
-    `[RailExpress Seed] Stations=${STATIONS.length}, Trains=${trainDocs.length}, NewTrips=${tripsSeeded}, NewDemoUsers=${newDemoUsers}`
+    `[RailExpress Seed] Stations=${STATIONS.length}, Trains=${TRAINS.length}, NewTrips=${tripsSeeded}, NewDemoUsers=${newDemoUsers}`
   );
 }
 

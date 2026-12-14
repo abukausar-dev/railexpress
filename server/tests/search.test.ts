@@ -6,7 +6,8 @@ import {
   assertJourneyDateWithinHorizon,
   searchScheduledTrips,
 } from "../src/services/searchService.js";
-import type { StationDoc, TripDoc } from "../src/types/db.js";
+import { ensureUpcomingTripsForHorizon } from "../src/services/tripHorizonService.js";
+import type { StationDoc, TrainDoc, TripDoc } from "../src/types/db.js";
 import { getDhakaDateParts } from "../src/utils/segments.js";
 
 function createFakeSearchDb(stations: StationDoc[], trips: TripDoc[]): Db {
@@ -471,5 +472,76 @@ describe("TSK-0301: Stations & Multi-Stop Search API", () => {
       "AVAILABLE",
       "BLOCKED",
     ]);
+  });
+
+  it("ensures upcoming trips exist across the full 10-day search horizon idempotently", async () => {
+    const fixedNow = new Date("2026-12-14T09:00:00+06:00");
+    const sampleTrain: TrainDoc = {
+      _id: new ObjectId(),
+      trainNumber: "701",
+      name: "Suborno Express",
+      runningDays: [0, 1, 2, 3, 4, 5, 6],
+      departureTimeHHMM: "07:00",
+      stops: buildSampleTrip("2026-12-14", fixedNow).stops,
+      coaches: [],
+      ratePerKm: {
+        AC_BERTH: 4.2,
+        AC_CHAIR: 2.6,
+        FIRST_CHAIR: 1.9,
+        SHOVAN_CHAIR: 1.25,
+      },
+      active: true,
+      createdAt: fixedNow,
+      updatedAt: fixedNow,
+    };
+
+    const storedTrips: TripDoc[] = [];
+    const horizonDb = {
+      collection(name: string) {
+        if (name === "trains") {
+          return {
+            find() {
+              return {
+                async toArray() {
+                  return [sampleTrain];
+                },
+              };
+            },
+          };
+        }
+        if (name === "trips") {
+          return {
+            async updateOne(
+              filter: { trainId: ObjectId; journeyDate: string },
+              update: { $setOnInsert: TripDoc }
+            ) {
+              const exists = storedTrips.some(
+                (t) =>
+                  t.trainId.equals(filter.trainId) &&
+                  t.journeyDate === filter.journeyDate
+              );
+              if (exists) {
+                return { upsertedCount: 0 };
+              }
+              storedTrips.push({
+                _id: new ObjectId(),
+                ...update.$setOnInsert,
+              });
+              return { upsertedCount: 1 };
+            },
+          };
+        }
+        return {};
+      },
+    } as unknown as Db;
+
+    const created = await ensureUpcomingTripsForHorizon(horizonDb, 10, fixedNow);
+    expect(created).toBe(11);
+    expect(storedTrips[0]?.journeyDate).toBe("2026-12-14");
+    expect(storedTrips[10]?.journeyDate).toBe("2026-12-24");
+
+    const secondRun = await ensureUpcomingTripsForHorizon(horizonDb, 10, fixedNow);
+    expect(secondRun).toBe(0);
+    expect(storedTrips).toHaveLength(11);
   });
 });

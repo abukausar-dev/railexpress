@@ -2,13 +2,17 @@ import "dotenv/config";
 import { createApp } from "./app.js";
 import { getEnv } from "./config/env.js";
 import { closeDatabase, connectDatabase } from "./db/mongo.js";
+import { ensureUpcomingTripsForHorizon } from "./services/tripHorizonService.js";
 
 async function bootstrap() {
   const env = getEnv();
 
   if (env.MONGODB_URI) {
-    await connectDatabase();
-    console.log(`[RailExpress DB] connected (${env.MONGODB_DB_NAME})`);
+    const db = await connectDatabase();
+    const addedTrips = await ensureUpcomingTripsForHorizon(db);
+    console.log(
+      `[RailExpress DB] connected (${env.MONGODB_DB_NAME}, horizonTripsAdded=${addedTrips})`
+    );
   } else {
     console.warn(
       "[RailExpress DB] MONGODB_URI not set in server/.env — running without database connection."

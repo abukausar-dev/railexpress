@@ -1,7 +1,7 @@
 # Project Status — RailExpress
 
 - **Current Phase:** Milestone **`M3` Complete** (`TSK-0302`, `TSK-0304` Done) → Ready for **`9/10` UX Polish Pass** & **`M4`** (`TSK-0401` Atomic Seat Holds)
-- **Last Git Commit (Baseline):** `0d2087f` on `main` (followed by `TSK-0302` & `TSK-0304` 3D Cutaway Coach)
+- **Last Git Commit (Baseline):** `d4df849` on `main` (followed by 10-day trip horizon sync & dynamic corridor dates fix)
 - **Task Tracker:** See [TASK_BREAKDOWN.md](../engineering/TASK_BREAKDOWN.md) for full `TSK-*` status and dependency DAG.
 
 ## Completed Baseline
@@ -15,6 +15,7 @@
 - **`TSK-0303` (`DONE`):** Added full **Light & Dark dual-theme design system** (`ThemeProvider`, Google Fonts `Plus Jakarta Sans`/`Inter`/`JetBrains Mono`, theme-adaptive Three.js `ExpressTrainScene`, unified `.surface-card`/`.rail-input` across `/` and all auth/profile pages), wired `SearchWidget` to live `/api/stations`, and built `/search` results + stop timeline drawer (`client/tests/smoke.test.ts`: `6` tests, `11/11` Next.js build routes).
 - **`TSK-0302` (`DONE`):** Implemented `GET /api/trips/:tripId/seats` (`tripSeatService.ts`, `routes/trips.ts`) returning coach geometry, segment fares, and live segment seat statuses with Supertest overlap/cutoff tests (`5` files, `24` tests passed).
 - **`TSK-0304` (`DONE`):** Built `/trips/[tripId]` Studio 3D Cutaway Coach (`CoachCutawayScene.tsx` with *Overview / Aisle / Top-Down* camera presets, hover HUD, class-specific seat geometry, Light/Dark themes), `SeatGrid2D.tsx` toggle, `WebGLErrorBoundary`, and max-6 single-class booking summary rail (`client/tests/smoke.test.ts`: `7` tests, `11/11` static + dynamic `/trips/[tripId]` Next.js build).
+- **10-Day Trip Horizon Fix (`DONE`):** Added `ensureUpcomingTripsForHorizon` (`server/src/services/tripHorizonService.ts`) across `dayOffset = 0..10` (`ADVANCE_BOOKING_DAYS`), wired into `seed.ts` + server `index.ts` startup, fixed static build-date caching in `FeaturedCorridors.tsx`, and verified MongoDB Atlas trips through `2026-12-24` (`server/`: `5` files, `25` tests passed).
 
 ## Next Runnable Tasks
 1. **UI/UX Polish Pass (`/` & `/search`):** Add 10-day quick-pick date strip, custom searchable station selector, tighter homepage hierarchy, and Chrome screenshot audit.
