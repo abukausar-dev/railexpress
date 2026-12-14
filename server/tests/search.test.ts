@@ -59,6 +59,12 @@ function createFakeSearchDb(stations: StationDoc[], trips: TripDoc[]): Db {
         },
       };
     },
+    async findOne(filter: { _id?: ObjectId }) {
+      if (filter._id) {
+        return trips.find((t) => t._id?.equals(filter._id!)) ?? null;
+      }
+      return trips[0] ?? null;
+    },
   };
 
   return {
@@ -394,5 +400,76 @@ describe("TSK-0301: Stations & Multi-Stop Search API", () => {
     );
     expect(bbTrips).toHaveLength(2);
     expect(bbTrips.every((t) => t.bookable)).toBe(true);
+  });
+
+  it("returns coach seat geometry and segment availability via GET /api/trips/:tripId/seats", async () => {
+    const futureTripDate = getDhakaDateParts(
+      new Date(Date.now() + 2 * 24 * 60 * 60_000)
+    ).journeyDate;
+    const departureAt = new Date(`${futureTripDate}T07:00:00+06:00`);
+    const trip = buildSampleTrip(futureTripDate, departureAt);
+    const db = createFakeSearchDb(buildSampleStations(), [trip]);
+    const app = createApp({ db });
+    const tripId = trip._id!.toHexString();
+
+    // Invalid tripId format -> 400
+    const badIdRes = await request(app).get(
+      "/api/trips/not-an-object-id/seats?fromStop=0&toStop=1"
+    );
+    expect(badIdRes.status).toBe(400);
+    expect(badIdRes.body.error.code).toBe("VALIDATION_ERROR");
+
+    // Unknown trip -> 404
+    const missingTripRes = await request(app).get(
+      `/api/trips/${new ObjectId().toHexString()}/seats?fromStop=0&toStop=1`
+    );
+    expect(missingTripRes.status).toBe(404);
+    expect(missingTripRes.body.error.code).toBe("NOT_FOUND");
+
+    // Invalid stop range (fromStop >= toStop or out of bounds) -> 400
+    const badRangeRes = await request(app).get(
+      `/api/trips/${tripId}/seats?fromStop=2&toStop=1`
+    );
+    expect(badRangeRes.status).toBe(400);
+
+    const outOfRangeRes = await request(app).get(
+      `/api/trips/${tripId}/seats?fromStop=0&toStop=9`
+    );
+    expect(outOfRangeRes.status).toBe(400);
+
+    // Segment [0, 1) (DAC -> BB): KHA-01 BOOKED, KHA-02 AVAILABLE (locked on [1,2)), KHA-03 AVAILABLE (expired), KHA-04 BLOCKED
+    const leg1Res = await request(app).get(
+      `/api/trips/${tripId}/seats?fromStop=0&toStop=1`
+    );
+    expect(leg1Res.status).toBe(200);
+    expect(leg1Res.body.success).toBe(true);
+    expect(leg1Res.body.data.trip.fromStationCode).toBe("DAC");
+    expect(leg1Res.body.data.trip.toStationCode).toBe("BB");
+    expect(leg1Res.body.data.coaches).toHaveLength(1);
+    const coachLeg1 = leg1Res.body.data.coaches[0];
+    expect(coachLeg1.coachCode).toBe("KHA");
+    expect(coachLeg1.fareBDT).toBe(280);
+    expect(coachLeg1.availableSeats).toBe(2);
+    expect(coachLeg1.seats.map((s: { status: string }) => s.status)).toEqual([
+      "BOOKED",
+      "AVAILABLE",
+      "AVAILABLE",
+      "BLOCKED",
+    ]);
+
+    // Segment [1, 2) (BB -> CGP): KHA-01 AVAILABLE (booked only [0,1)), KHA-02 LOCKED, KHA-03 AVAILABLE, KHA-04 BLOCKED
+    const leg2Res = await request(app).get(
+      `/api/trips/${tripId}/seats?fromStop=1&toStop=2`
+    );
+    expect(leg2Res.status).toBe(200);
+    const coachLeg2 = leg2Res.body.data.coaches[0];
+    expect(coachLeg2.fareBDT).toBe(550);
+    expect(coachLeg2.availableSeats).toBe(2);
+    expect(coachLeg2.seats.map((s: { status: string }) => s.status)).toEqual([
+      "AVAILABLE",
+      "LOCKED",
+      "AVAILABLE",
+      "BLOCKED",
+    ]);
   });
 });

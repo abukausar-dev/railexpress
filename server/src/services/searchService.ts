@@ -2,7 +2,7 @@ import type { Db } from "mongodb";
 import { getCollections } from "../db/collections.js";
 import { AppError } from "../middlewares/errorHandler.js";
 import { ADVANCE_BOOKING_DAYS, type SeatClass } from "../types/api.js";
-import type { TripDoc } from "../types/db.js";
+import type { TrainStop, TripDoc } from "../types/db.js";
 import type {
   SearchClassAvailabilityDto,
   SearchStopDto,
@@ -69,6 +69,28 @@ export function assertJourneyDateWithinHorizon(
       `Journey date must be between ${todayDhaka} and ${maxDateDhaka} (Asia/Dhaka).`
     );
   }
+}
+
+export function mapSearchStops(
+  sortedStops: TrainStop[],
+  tripDepartureAt: Date,
+  fromStopIndex: number,
+  toStopIndex: number
+): SearchStopDto[] {
+  return sortedStops.map((stop) => ({
+    stopIndex: stop.stopIndex,
+    stationCode: stop.stationCode,
+    stationName: stop.stationName,
+    arrivalAt: getStopTimestamp(tripDepartureAt, stop.arrivalOffsetMin).toISOString(),
+    departureAt: getStopTimestamp(
+      tripDepartureAt,
+      stop.departureOffsetMin
+    ).toISOString(),
+    distanceKm: stop.distanceKm,
+    isBoardingStop: stop.stopIndex === fromStopIndex,
+    isAlightingStop: stop.stopIndex === toStopIndex,
+    inSegment: stop.stopIndex >= fromStopIndex && stop.stopIndex <= toStopIndex,
+  }));
 }
 
 export async function listActiveStations(db: Db): Promise<StationDto[]> {
@@ -149,21 +171,12 @@ function mapTripToSearchDto(
     availableSeats: availableByClass.get(seatClass) ?? 0,
   }));
 
-  const stops: SearchStopDto[] = sortedStops.map((stop) => ({
-    stopIndex: stop.stopIndex,
-    stationCode: stop.stationCode,
-    stationName: stop.stationName,
-    arrivalAt: getStopTimestamp(trip.departureAt, stop.arrivalOffsetMin).toISOString(),
-    departureAt: getStopTimestamp(
-      trip.departureAt,
-      stop.departureOffsetMin
-    ).toISOString(),
-    distanceKm: stop.distanceKm,
-    isBoardingStop: stop.stopIndex === fromStop.stopIndex,
-    isAlightingStop: stop.stopIndex === toStop.stopIndex,
-    inSegment:
-      stop.stopIndex >= fromStop.stopIndex && stop.stopIndex <= toStop.stopIndex,
-  }));
+  const stops = mapSearchStops(
+    sortedStops,
+    trip.departureAt,
+    fromStop.stopIndex,
+    toStop.stopIndex
+  );
 
   return {
     tripId: trip._id ? trip._id.toHexString() : `${trip.trainNumber}-${trip.journeyDate}`,

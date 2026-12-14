@@ -12,6 +12,7 @@ import { healthRouter } from "./routes/health.js";
 import { profileRouter } from "./routes/profile.js";
 import { stationsRouter } from "./routes/stations.js";
 import { trainsRouter } from "./routes/trains.js";
+import { tripsRouter } from "./routes/trips.js";
 
 export interface CreateAppOptions {
   auth?: RailExpressAuth;
@@ -57,6 +58,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use("/api/profile", profileRouter);
   app.use("/api/stations", stationsRouter);
   app.use("/api/trains", trainsRouter);
+  app.use("/api/trips", tripsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
