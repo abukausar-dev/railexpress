@@ -5,12 +5,14 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import { useToast } from "@/components/ToastProvider";
 import { AuthCardShell } from "@/components/auth/AuthCardShell";
 import { authClient } from "@/lib/authClient";
 
 function VerifyEmailContent() {
   const searchParams = useSearchParams();
   const { refreshUser } = useAuth();
+  const toast = useToast();
   const urlToken = searchParams.get("token") ?? "";
 
   const [token, setToken] = useState(urlToken);
@@ -28,11 +30,14 @@ function VerifyEmailContent() {
       .then(async ({ error: verifyError }) => {
         if (!active) return;
         if (verifyError) {
+          const msg = verifyError.message ?? "Invalid or expired verification token.";
           setStatus("error");
-          setError(verifyError.message ?? "Invalid or expired verification token.");
+          setError(msg);
+          toast.error("Verification failed", msg);
         } else {
           await refreshUser();
           setStatus("verified");
+          toast.success("Email verified!", "Your RailExpress account is now active.");
         }
       })
       .catch(() => {
@@ -44,7 +49,7 @@ function VerifyEmailContent() {
     return () => {
       active = false;
     };
-  }, [urlToken, refreshUser]);
+  }, [urlToken, refreshUser, toast]);
 
   async function handleManualSubmit(e: FormEvent) {
     e.preventDefault();
@@ -57,15 +62,20 @@ function VerifyEmailContent() {
         query: { token: token.trim() },
       });
       if (verifyError) {
+        const msg = verifyError.message ?? "Invalid or expired verification token.";
         setStatus("error");
-        setError(verifyError.message ?? "Invalid or expired verification token.");
+        setError(msg);
+        toast.error("Verification failed", msg);
       } else {
         await refreshUser();
         setStatus("verified");
+        toast.success("Email verified!", "Your RailExpress account is now active.");
       }
     } catch {
+      const msg = "Unable to reach the Express API server.";
       setStatus("error");
-      setError("Unable to reach the Express API server.");
+      setError(msg);
+      toast.error("Connection error", msg);
     }
   }
 

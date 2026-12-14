@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
+import { useToast } from "@/components/ToastProvider";
 import {
   AuthCardShell,
   GoogleContinueButton,
@@ -11,6 +12,7 @@ import { authClient } from "@/lib/authClient";
 import { RegisterFormSchema } from "@/types/auth";
 
 export default function RegisterPage() {
+  const toast = useToast();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -47,15 +49,20 @@ export default function RegisterPage() {
       });
 
       if (signUpError) {
-        setError(signUpError.message ?? "Unable to create account.");
+        const msg = signUpError.message ?? "Unable to create account.";
+        setError(msg);
+        toast.error("Registration failed", msg);
         return;
       }
 
-      setSuccessMessage(
-        "Account created. Please check your email and click the verification link before signing in."
-      );
+      const okMsg =
+        "Account created. Please check your email and click the verification link before signing in.";
+      setSuccessMessage(okMsg);
+      toast.success("Account created!", "Check your email for the verification link.");
     } catch {
-      setError("Unable to reach the Express API server.");
+      const msg = "Unable to reach the Express API server.";
+      setError(msg);
+      toast.error("Connection error", msg);
     } finally {
       setSubmitting(false);
     }

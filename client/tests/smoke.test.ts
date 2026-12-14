@@ -26,6 +26,7 @@ import {
   calculateSelectionSubtotalBDT,
   toggleSeatInSelection,
 } from "../src/lib/seatSelection";
+import { trimToastQueue, type ToastItem } from "../src/components/ToastProvider";
 import {
   TrainSearchQuerySchema,
   calculateRefundTier,
@@ -247,5 +248,23 @@ describe("client domain helpers and validation", () => {
     expect(filterStations(BANGLADESH_STATIONS, "")).toHaveLength(
       BANGLADESH_STATIONS.length
     );
+  });
+
+  it("caps toast notification queue at maximum visible items", () => {
+    let queue: ToastItem[] = [];
+    for (let i = 1; i <= 6; i += 1) {
+      queue = trimToastQueue(
+        queue,
+        {
+          id: `t-${i}`,
+          variant: "success",
+          title: `Notice ${i}`,
+          durationMs: 3000,
+        },
+        4
+      );
+    }
+    expect(queue).toHaveLength(4);
+    expect(queue.map((t) => t.id)).toEqual(["t-3", "t-4", "t-5", "t-6"]);
   });
 });

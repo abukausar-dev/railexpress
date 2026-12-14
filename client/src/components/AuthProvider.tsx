@@ -7,6 +7,7 @@ import {
   useMemo,
   type ReactNode,
 } from "react";
+import { useToast } from "@/components/ToastProvider";
 import { authClient } from "@/lib/authClient";
 import type { PublicUser, UserRole } from "@/types/auth";
 
@@ -36,6 +37,7 @@ function mapSessionUser(raw: Record<string, unknown> | undefined | null): Public
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const { data: session, isPending, refetch } = authClient.useSession();
+  const toast = useToast();
 
   const user = useMemo(
     () => mapSessionUser(session?.user as Record<string, unknown> | undefined),
@@ -49,10 +51,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     try {
       await authClient.signOut();
+      toast.info("Signed out", "Your session has been closed.");
+    } catch {
+      toast.error("Sign out failed", "Unable to close your session.");
     } finally {
       await refetch();
     }
-  }, [refetch]);
+  }, [refetch, toast]);
 
   return (
     <AuthContext.Provider value={{ user, loading: isPending, refreshUser, logout }}>

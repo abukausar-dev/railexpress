@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeftRight, Search, Sparkles } from "lucide-react";
+import { useToast } from "@/components/ToastProvider";
 import { JourneyDatePicker } from "@/components/search/JourneyDatePicker";
 import { StationCombobox } from "@/components/search/StationCombobox";
 import {
@@ -28,6 +29,7 @@ interface SearchWidgetProps {
 
 export function SearchWidget({ initialQuery, compact = false }: SearchWidgetProps) {
   const router = useRouter();
+  const toast = useToast();
 
   const [stations, setStations] = useState<StationOption[]>(BANGLADESH_STATIONS);
   const [from, setFrom] = useState(initialQuery?.from ?? "DAC");
@@ -104,6 +106,7 @@ export function SearchWidget({ initialQuery, compact = false }: SearchWidgetProp
       const firstError =
         parsed.error.issues[0]?.message ?? "Please check your search inputs.";
       setError(firstError);
+      toast.warning("Check search inputs", firstError);
       return;
     }
 

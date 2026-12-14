@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
+import { useToast } from "@/components/ToastProvider";
 import { AuthCardShell } from "@/components/auth/AuthCardShell";
 import { authClient } from "@/lib/authClient";
 import { ResetPasswordFormSchema } from "@/types/auth";
 
 function ResetPasswordContent() {
   const searchParams = useSearchParams();
+  const toast = useToast();
   const initialToken = searchParams.get("token") ?? "";
 
   const [token, setToken] = useState(initialToken);
@@ -41,12 +43,17 @@ function ResetPasswordContent() {
       });
 
       if (resetError) {
-        setError(resetError.message ?? "Invalid or expired reset token.");
+        const msg = resetError.message ?? "Invalid or expired reset token.";
+        setError(msg);
+        toast.error("Reset failed", msg);
       } else {
         setDone(true);
+        toast.success("Password updated!", "Sign in with your new password.");
       }
     } catch {
-      setError("Unable to reach the Express API server.");
+      const msg = "Unable to reach the Express API server.";
+      setError(msg);
+      toast.error("Connection error", msg);
     } finally {
       setSubmitting(false);
     }

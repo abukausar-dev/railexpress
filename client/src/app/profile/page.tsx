@@ -6,12 +6,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2, ShieldCheck, UserCircle2 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { Navbar } from "@/components/Navbar";
+import { useToast } from "@/components/ToastProvider";
 import { authClient, updateUserProfile } from "@/lib/authClient";
 import { ChangePasswordFormSchema } from "@/types/auth";
 
 export default function ProfilePage() {
   const router = useRouter();
   const { user, loading, refreshUser } = useAuth();
+  const toast = useToast();
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -45,6 +47,7 @@ export default function ProfilePage() {
 
       if (!profileRes.success) {
         setError(profileRes.error.message);
+        toast.error("Update failed", profileRes.error.message);
         return;
       }
 
@@ -54,7 +57,9 @@ export default function ProfilePage() {
           newPassword,
         });
         if (!parsedPwd.success) {
-          setError(parsedPwd.error.issues[0]?.message ?? "Check password fields.");
+          const msg = parsedPwd.error.issues[0]?.message ?? "Check password fields.";
+          setError(msg);
+          toast.warning("Invalid password input", msg);
           return;
         }
 
@@ -64,7 +69,9 @@ export default function ProfilePage() {
           revokeOtherSessions: true,
         });
         if (pwdError) {
-          setError(pwdError.message ?? "Unable to update password.");
+          const msg = pwdError.message ?? "Unable to update password.";
+          setError(msg);
+          toast.error("Password change failed", msg);
           return;
         }
 
@@ -74,8 +81,11 @@ export default function ProfilePage() {
 
       await refreshUser();
       setMessage("Profile updated successfully.");
+      toast.success("Profile updated", "Your account settings have been saved.");
     } catch {
-      setError("Unable to reach the Express API server.");
+      const msg = "Unable to reach the Express API server.";
+      setError(msg);
+      toast.error("Connection error", msg);
     } finally {
       setSaving(false);
     }

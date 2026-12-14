@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
+import { useToast } from "@/components/ToastProvider";
 import { AuthCardShell } from "@/components/auth/AuthCardShell";
 import { authClient } from "@/lib/authClient";
 import { ForgotPasswordFormSchema } from "@/types/auth";
 
 export default function ForgotPasswordPage() {
+  const toast = useToast();
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,14 +32,19 @@ export default function ForgotPasswordPage() {
         redirectTo: `${window.location.origin}/reset-password`,
       });
       if (resetReqError) {
-        setError(resetReqError.message ?? "Unable to request password reset.");
+        const msg = resetReqError.message ?? "Unable to request password reset.";
+        setError(msg);
+        toast.error("Request failed", msg);
       } else {
-        setSentMessage(
-          "If an account exists for that email, a password reset link has been sent."
-        );
+        const msg =
+          "If an account exists for that email, a password reset link has been sent.";
+        setSentMessage(msg);
+        toast.info("Reset link requested", msg);
       }
     } catch {
-      setError("Unable to reach the Express API server.");
+      const msg = "Unable to reach the Express API server.";
+      setError(msg);
+      toast.error("Connection error", msg);
     } finally {
       setSubmitting(false);
     }

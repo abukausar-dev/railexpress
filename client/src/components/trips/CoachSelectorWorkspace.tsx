@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import { useToast } from "@/components/ToastProvider";
 import type { CoachCameraPreset } from "@/components/three/CoachCutawayScene";
 import { SeatGrid2D } from "@/components/trips/SeatGrid2D";
 import { formatDhakaTime, formatDurationLabel } from "@/lib/searchApi";
@@ -79,6 +80,7 @@ export function CoachSelectorWorkspace({
   initialSeatClass?: string;
 }) {
   const { user } = useAuth();
+  const toast = useToast();
 
   const initialCoach =
     data.coaches.find((c) => c.seatClass === initialSeatClass)?.coachCode ??
@@ -137,14 +139,30 @@ export function CoachSelectorWorkspace({
     : 0;
 
   function handleToggleSeat(seat: TripSeatDto) {
+    const wasSelected =
+      selection.coachCode === seat.coachCode &&
+      selection.seatIds.includes(seat.seatId);
     const res = toggleSeatInSelection(selection, seat, data.trip.bookable);
     setSelection(res.nextState);
     if (res.error) {
       setFeedback({ type: "error", text: res.error });
+      toast.warning("Seat unavailable", res.error);
     } else if (res.notice) {
       setFeedback({ type: "notice", text: res.notice });
+      toast.info(`Switched to Coach ${seat.coachCode}`, res.notice);
     } else {
       setFeedback(null);
+      if (wasSelected) {
+        toast.info(
+          `Seat ${seat.seatId} unselected`,
+          `${res.nextState.seatIds.length} of ${MAX_SEATS_PER_BOOKING} seats selected.`
+        );
+      } else {
+        toast.success(
+          `Seat ${seat.seatId} selected`,
+          `Coach ${seat.coachCode} · ${res.nextState.seatIds.length}/${MAX_SEATS_PER_BOOKING} seats.`
+        );
+      }
     }
   }
 
@@ -477,12 +495,14 @@ export function CoachSelectorWorkspace({
               <button
                 type="button"
                 disabled={selection.seatIds.length === 0 || !data.trip.bookable}
-                onClick={() =>
+                onClick={() => {
+                  const readyMsg = `${selection.seatIds.length} seat(s) (${selection.seatIds.join(", ")}) ready to hold for ${formatBDT(subtotalBDT)}. Atomic 10-minute holds & checkout launch next in Milestone M4.`;
                   setFeedback({
                     type: "ready",
-                    text: `${selection.seatIds.length} seat(s) (${selection.seatIds.join(", ")}) ready to hold for ${formatBDT(subtotalBDT)}. Atomic 10-minute holds & checkout launch next in Milestone M4.`,
-                  })
-                }
+                    text: readyMsg,
+                  });
+                  toast.info("Ready to lock seats", readyMsg);
+                }}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
               >
                 <Lock className="h-4 w-4" />

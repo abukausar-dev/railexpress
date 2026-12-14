@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 import { Loader2, MailCheck } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import { useToast } from "@/components/ToastProvider";
 import {
   AuthCardShell,
   GoogleContinueButton,
@@ -21,6 +22,7 @@ function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { refreshUser } = useAuth();
+  const toast = useToast();
 
   const oauthErrorParam = searchParams.get("error");
   const initialError = oauthErrorParam
@@ -56,6 +58,7 @@ function LoginFormContent() {
       if (signInError) {
         const message = signInError.message ?? "Invalid email or password.";
         setError(message);
+        toast.error("Sign in failed", message);
         if (
           signInError.status === 403 ||
           signInError.code === "EMAIL_NOT_VERIFIED" ||
@@ -67,9 +70,12 @@ function LoginFormContent() {
       }
 
       await refreshUser();
+      toast.success("Welcome back!", "You are now signed in to RailExpress.");
       router.push("/profile");
     } catch {
-      setError("Unable to reach the Express API server.");
+      const msg = "Unable to reach the Express API server.";
+      setError(msg);
+      toast.error("Connection error", msg);
     } finally {
       setSubmitting(false);
     }
@@ -84,14 +90,19 @@ function LoginFormContent() {
         callbackURL: `${window.location.origin}/login`,
       });
       if (sendError) {
-        setError(sendError.message ?? "Unable to resend verification email.");
+        const msg = sendError.message ?? "Unable to resend verification email.";
+        setError(msg);
+        toast.error("Resend failed", msg);
       } else {
-        setResendMessage(
-          "If an unverified account exists for that email, a verification link has been sent."
-        );
+        const msg =
+          "If an unverified account exists for that email, a verification link has been sent.";
+        setResendMessage(msg);
+        toast.info("Verification email requested", msg);
       }
     } catch {
-      setError("Unable to resend verification email right now.");
+      const msg = "Unable to resend verification email right now.";
+      setError(msg);
+      toast.error("Resend failed", msg);
     }
   }
 
