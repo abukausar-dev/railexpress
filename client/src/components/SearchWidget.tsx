@@ -2,12 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeftRight, Calendar, MapPin, Search, Sparkles } from "lucide-react";
+import { ArrowLeftRight, Search, Sparkles } from "lucide-react";
+import { JourneyDatePicker } from "@/components/search/JourneyDatePicker";
+import { StationCombobox } from "@/components/search/StationCombobox";
 import {
   buildSearchPath,
   fetchStations,
+  getDhakaBookingHorizonDates,
   getDhakaDatePlusDays,
-  getDhakaYmd,
+  type DhakaDateOption,
 } from "@/lib/searchApi";
 import { BANGLADESH_STATIONS } from "@/lib/stations";
 import { SeatClassSchema, type SeatClass } from "@/types/api";
@@ -25,18 +28,24 @@ interface SearchWidgetProps {
 
 export function SearchWidget({ initialQuery, compact = false }: SearchWidgetProps) {
   const router = useRouter();
-  const minDate = getDhakaYmd();
-  const maxDate = getDhakaDatePlusDays(10);
-  const defaultDate = getDhakaDatePlusDays(1);
 
   const [stations, setStations] = useState<StationOption[]>(BANGLADESH_STATIONS);
   const [from, setFrom] = useState(initialQuery?.from ?? "DAC");
   const [to, setTo] = useState(initialQuery?.to ?? "CGP");
-  const [date, setDate] = useState(initialQuery?.date ?? defaultDate);
+  const [date, setDate] = useState(initialQuery?.date ?? "");
+  const [quickDates, setQuickDates] = useState<DhakaDateOption[]>([]);
   const [seatClass, setSeatClass] = useState<SeatClass | "">(
     initialQuery?.seatClass ?? ""
   );
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const horizon = getDhakaBookingHorizonDates(4);
+    setQuickDates(horizon);
+    if (!initialQuery?.date) {
+      setDate((prev) => prev || getDhakaDatePlusDays(1));
+    }
+  }, [initialQuery?.date]);
 
   useEffect(() => {
     if (initialQuery?.from) setFrom(initialQuery.from);
@@ -45,7 +54,12 @@ export function SearchWidget({ initialQuery, compact = false }: SearchWidgetProp
     if (initialQuery?.seatClass !== undefined) {
       setSeatClass(initialQuery.seatClass ?? "");
     }
-  }, [initialQuery?.from, initialQuery?.to, initialQuery?.date, initialQuery?.seatClass]);
+  }, [
+    initialQuery?.from,
+    initialQuery?.to,
+    initialQuery?.date,
+    initialQuery?.seatClass,
+  ]);
 
   useEffect(() => {
     let active = true;
@@ -62,7 +76,7 @@ export function SearchWidget({ initialQuery, compact = false }: SearchWidgetProp
         );
       })
       .catch(() => {
-        // Retain static Bangladesh stations fallback if API is momentarily unreachable
+        // Retain static Bangladesh stations fallback
       });
 
     return () => {
@@ -78,10 +92,11 @@ export function SearchWidget({ initialQuery, compact = false }: SearchWidgetProp
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const effectiveDate = date || getDhakaDatePlusDays(1);
     const parsed = TrainSearchQuerySchema.safeParse({
       from,
       to,
-      date,
+      date: effectiveDate,
       seatClass: seatClass || undefined,
     });
 
@@ -102,13 +117,13 @@ export function SearchWidget({ initialQuery, compact = false }: SearchWidgetProp
       className={`surface-card rounded-3xl ${compact ? "p-4 sm:p-5" : "p-5 sm:p-7"}`}
     >
       {!compact && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
+            <h2 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
               Multi-Stop Route Search
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Book full corridors or intermediate stations (e.g., Dhaka → Brahmanbaria → Chattogram)
+              Search full corridors or intermediate legs (e.g., Dhaka → Brahmanbaria → Chattogram)
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-500/20 dark:text-emerald-300">
@@ -118,101 +133,127 @@ export function SearchWidget({ initialQuery, compact = false }: SearchWidgetProp
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3.5 md:grid-cols-12">
-        <div className="md:col-span-3">
-          <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-            <MapPin className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-            From Station
-          </label>
-          <select
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-            className="rail-input"
-            aria-label="From Station"
-          >
-            {stations.map((station) => (
-              <option key={station.code} value={station.code}>
-                {station.name} ({station.code})
-              </option>
-            ))}
-          </select>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-12">
+          <div className="md:col-span-3">
+            <StationCombobox
+              label="From Station"
+              value={from}
+              stations={stations}
+              otherStationCode={to}
+              accent="emerald"
+              onChange={(code) => {
+                setFrom(code);
+                setError(null);
+              }}
+            />
+          </div>
+
+          <div className="flex items-end justify-center md:col-span-1">
+            <button
+              type="button"
+              onClick={handleSwap}
+              title="Swap origin and destination"
+              aria-label="Swap origin and destination"
+              className="group flex h-[42px] w-full items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:border-emerald-500/50 hover:bg-emerald-500/10 hover:text-emerald-700 md:w-[42px] dark:border-white/15 dark:bg-white/5 dark:text-slate-300 dark:hover:border-emerald-400/50 dark:hover:text-emerald-300"
+            >
+              <ArrowLeftRight className="h-4 w-4 transition-transform duration-200 group-hover:rotate-180" />
+            </button>
+          </div>
+
+          <div className="md:col-span-3">
+            <StationCombobox
+              label="To Station"
+              value={to}
+              stations={stations}
+              otherStationCode={from}
+              accent="amber"
+              onChange={(code) => {
+                setTo(code);
+                setError(null);
+              }}
+            />
+          </div>
+
+          <div className="md:col-span-3">
+            <JourneyDatePicker
+              value={date || "..."}
+              onChange={(ymd) => {
+                setDate(ymd);
+                setError(null);
+              }}
+            />
+          </div>
+
+          <div className="flex items-end md:col-span-2">
+            <button
+              type="submit"
+              aria-label="Search Trains"
+              className="flex h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-sm shadow-emerald-600/25 transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+            >
+              <Search className="h-4 w-4" />
+              <span>Search Trains</span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-end justify-center md:col-span-1">
-          <button
-            type="button"
-            onClick={handleSwap}
-            title="Swap origin and destination"
-            aria-label="Swap origin and destination"
-            className="group flex h-[42px] w-full items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition hover:border-emerald-500/50 hover:bg-emerald-500/10 hover:text-emerald-700 md:w-[42px] dark:border-white/15 dark:bg-white/5 dark:text-slate-300 dark:hover:border-emerald-400/50 dark:hover:text-emerald-300"
-          >
-            <ArrowLeftRight className="h-4 w-4 transition-transform duration-200 group-hover:rotate-180" />
-          </button>
-        </div>
+        {/* Quick-Pick Date Pills + Seat Class Filter */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-3.5 dark:border-white/10">
+          {quickDates.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                Quick date:
+              </span>
+              {quickDates.map((d) => {
+                const active = d.ymd === date;
+                return (
+                  <button
+                    key={d.ymd}
+                    type="button"
+                    onClick={() => setDate(d.ymd)}
+                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                      active
+                        ? "border-emerald-600 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300"
+                        : "border-slate-200/80 bg-white/70 text-slate-600 hover:border-emerald-500/40 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300"
+                    }`}
+                  >
+                    {d.relativeLabel ?? `${d.weekdayShort} ${d.dayNumber}`}
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
-        <div className="md:col-span-3">
-          <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-            <MapPin className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
-            To Station
-          </label>
-          <select
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-            className="rail-input"
-            aria-label="To Station"
-          >
-            {stations.map((station) => (
-              <option key={station.code} value={station.code}>
-                {station.name} ({station.code})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="md:col-span-2">
-          <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
-            <Calendar className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-            Journey Date
-          </label>
-          <input
-            type="date"
-            min={minDate}
-            max={maxDate}
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="rail-input"
-            aria-label="Journey Date"
-          />
-        </div>
-
-        <div className="md:col-span-2">
-          <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-            Seat Class
-          </label>
-          <select
-            value={seatClass}
-            onChange={(e) => setSeatClass(e.target.value as SeatClass | "")}
-            className="rail-input"
-            aria-label="Seat Class"
-          >
-            <option value="">All Classes</option>
-            {SeatClassSchema.options.map((sc) => (
-              <option key={sc} value={sc}>
-                {SEAT_CLASS_META[sc].shortLabel}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex items-end md:col-span-1">
-          <button
-            type="submit"
-            aria-label="Search Trains"
-            className="flex h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-sm shadow-emerald-600/25 transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
-          >
-            <Search className="h-4 w-4" />
-            <span className="md:hidden">Search Trains</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSeatClass("")}
+              className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                seatClass === ""
+                  ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-slate-950"
+                  : "border-slate-200/80 bg-white/70 text-slate-600 hover:border-emerald-500/40 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300"
+              }`}
+            >
+              All Classes
+            </button>
+            {SeatClassSchema.options.map((sc) => {
+              const active = seatClass === sc;
+              return (
+                <button
+                  key={sc}
+                  type="button"
+                  onClick={() => setSeatClass(sc)}
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                    active
+                      ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-slate-950"
+                      : "border-slate-200/80 bg-white/70 text-slate-600 hover:border-emerald-500/40 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300"
+                  }`}
+                >
+                  {SEAT_CLASS_META[sc].shortLabel}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </form>
 

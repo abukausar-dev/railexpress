@@ -9,6 +9,7 @@ import {
   Users,
 } from "lucide-react";
 import { ApiStatusBadge } from "@/components/ApiStatusBadge";
+import { CoachFleetShowcase } from "@/components/CoachFleetShowcase";
 import { FeaturedCorridors } from "@/components/FeaturedCorridors";
 import { Navbar } from "@/components/Navbar";
 import { SearchWidget } from "@/components/SearchWidget";
@@ -19,30 +20,28 @@ import {
   CANCELLATION_CUTOFF_HOURS,
   MAX_SEATS_PER_BOOKING,
   SEAT_LOCK_MINUTES,
-  SeatClassSchema,
 } from "@/types/api";
-import { SEAT_CLASS_META, formatBDT } from "@/types/railway";
 
-const POLICY_CARDS = [
+const POLICY_PILLARS = [
   {
     icon: Users,
     title: `Up to ${MAX_SEATS_PER_BOOKING} Seats / Booking`,
-    detail: "Capture passenger Name, Age, Gender, Contact & optional NID/Passport per seat.",
+    detail: "Per-seat Name, Age, Gender, Contact & optional NID/Passport.",
   },
   {
     icon: Lock,
-    title: `${SEAT_LOCK_MINUTES}-Minute Atomic Seat Hold`,
-    detail: "Segment overlap locking prevents double-booking across intermediate stops.",
+    title: `${SEAT_LOCK_MINUTES}-Min Atomic Lock`,
+    detail: "Segment overlap locking blocks double-booked intermediate legs.",
   },
   {
     icon: Clock,
     title: `${CANCELLATION_CUTOFF_HOURS}h Cancellation Cutoff`,
-    detail: "90% refund (48h+), 75% (24–48h), 50% (2–24h), with instant seat release.",
+    detail: "Tiered refunds (90% / 75% / 50%) with instant seat segment release.",
   },
   {
     icon: CreditCard,
-    title: "Pluggable Payment Adapter",
-    detail: "Simulated checkout now; SSLCommerz & Stripe ready behind a unified gateway interface.",
+    title: "Pluggable Settlement",
+    detail: "Simulated checkout in MVP; SSLCommerz & Stripe ready post-MVP.",
   },
 ] as const;
 
@@ -82,7 +81,7 @@ export default function HomePage() {
 
               <p className="text-sm leading-relaxed text-slate-600 sm:text-base dark:text-slate-300">
                 Search multi-stop corridors in {APP_CURRENCY} ({APP_CURRENCY_SYMBOL}), inspect live
-                intermediate segment availability, and reserve seats with atomic 10-minute locks.
+                intermediate segment availability, and pick seats directly inside a 3D cutaway coach.
               </p>
 
               <div className="flex flex-wrap gap-3 pt-1">
@@ -129,79 +128,45 @@ export default function HomePage() {
           {/* Featured Multi-Stop Corridors */}
           <FeaturedCorridors />
 
-          {/* Coach Classes */}
-          <section id="classes" className="space-y-7">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
-                Coach Fleet
-              </span>
-              <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
-                Supported Seat Classes ({APP_CURRENCY})
-              </h2>
-            </div>
+          {/* Interactive Coach Fleet Showcase */}
+          <CoachFleetShowcase />
 
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {SeatClassSchema.options.map((sc) => {
-                const meta = SEAT_CLASS_META[sc];
-                return (
-                  <div
-                    key={sc}
-                    className="surface-card rounded-3xl p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-500/45"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-display text-sm font-bold text-slate-900 dark:text-white">
-                        {meta.shortLabel}
-                      </span>
-                      <span className="font-mono rounded-lg bg-emerald-500/12 px-2.5 py-1 text-[11px] font-bold text-emerald-700 tabular-nums dark:bg-emerald-500/15 dark:text-emerald-300">
-                        ~{formatBDT(meta.perKmRateBDT * 100)} / 100km
-                      </span>
-                    </div>
-                    <p className="mt-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                      {meta.label}
-                    </p>
-                    <p className="mt-2.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                      {meta.description}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Rules & Industry Standards */}
-          <section id="policy" className="space-y-7 pb-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
-                  Booking Standards
+          {/* Booking Standards Ribbon */}
+          <section id="policy" className="pb-6">
+            <div className="surface-card overflow-hidden rounded-3xl">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-6 py-4 dark:border-white/10">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-600 dark:text-emerald-400">
+                    Booking Standards
+                  </span>
+                  <h2 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">
+                    Built for Concurrency, Cutoff Accuracy & Trust
+                  </h2>
+                </div>
+                <span className="surface-subtle inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+                  <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  Server-validated fares & locks
                 </span>
-                <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
-                  Built for Real-World Concurrency & Reliability
-                </h2>
               </div>
-              <span className="surface-subtle inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
-                <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                Server-validated fares & atomic locks
-              </span>
-            </div>
 
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {POLICY_CARDS.map((card) => {
-                const Icon = card.icon;
-                return (
-                  <div key={card.title} className="surface-card rounded-3xl p-5">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-                      <Icon className="h-4.5 w-4.5" />
+              <div className="grid grid-cols-1 divide-y divide-slate-200/80 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x dark:divide-white/10">
+                {POLICY_PILLARS.map((card) => {
+                  const Icon = card.icon;
+                  return (
+                    <div key={card.title} className="p-6">
+                      <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <h3 className="mt-3 text-sm font-bold text-slate-900 dark:text-white">
+                        {card.title}
+                      </h3>
+                      <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                        {card.detail}
+                      </p>
                     </div>
-                    <h3 className="mt-3.5 text-sm font-bold text-slate-900 dark:text-white">
-                      {card.title}
-                    </h3>
-                    <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                      {card.detail}
-                    </p>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </section>
         </div>

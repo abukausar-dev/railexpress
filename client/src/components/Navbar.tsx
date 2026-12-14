@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   LogOut,
@@ -18,13 +19,14 @@ import { useTheme } from "@/components/ThemeProvider";
 import { CLIENT_ENV } from "@/lib/api";
 
 const NAV_LINKS = [
-  { href: "/#search", label: "Search Trains" },
+  { href: "/search", label: "Search Trains" },
   { href: "/#corridors", label: "Corridors" },
   { href: "/#classes", label: "Coach Classes" },
   { href: "/#policy", label: "Standards" },
 ] as const;
 
 export function Navbar() {
+  const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, loading, logout } = useAuth();
   const { theme, mounted, toggleTheme } = useTheme();
@@ -52,15 +54,24 @@ export function Navbar() {
         </Link>
 
         <nav className="hidden items-center gap-7 md:flex">
-          {NAV_LINKS.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="text-sm font-medium text-slate-600 transition-colors hover:text-emerald-600 dark:text-slate-300 dark:hover:text-emerald-400"
-            >
-              {link.label}
-            </Link>
-          ))}
+          {NAV_LINKS.map((link) => {
+            const isActive =
+              link.href === "/search" &&
+              (pathname.startsWith("/search") || pathname.startsWith("/trips"));
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`text-sm font-medium transition-colors ${
+                  isActive
+                    ? "font-semibold text-emerald-600 dark:text-emerald-400"
+                    : "text-slate-600 hover:text-emerald-600 dark:text-slate-300 dark:hover:text-emerald-400"
+                }`}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
         </nav>
 
         <div className="hidden items-center gap-2.5 md:flex">
@@ -85,11 +96,14 @@ export function Navbar() {
           </button>
 
           <span
-            title="PNR Lookup launches in Milestone M4"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+            title="Public PNR verification launches in Milestone M4"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-1.5 text-xs font-medium text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400"
           >
-            <Ticket className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-            PNR Lookup
+            <Ticket className="h-3.5 w-3.5 text-emerald-600/75 dark:text-emerald-400/75" />
+            <span>PNR Lookup</span>
+            <span className="rounded bg-slate-200/80 px-1 py-0.5 text-[9px] font-bold uppercase text-slate-600 dark:bg-white/10 dark:text-slate-300">
+              M4
+            </span>
           </span>
 
           {loading ? (

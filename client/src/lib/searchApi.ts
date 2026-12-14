@@ -1,9 +1,18 @@
 import { apiFetch } from "./api";
 import type { ApiResponse } from "../types/api";
-import type { TrainSearchQuery } from "../types/railway";
+import type { StationOption, TrainSearchQuery } from "../types/railway";
 import type { SearchTripDto, StationDto, TripSeatMapDto } from "../types/search";
 
 const DHAKA_OFFSET_MS = 6 * 60 * 60 * 1000;
+export const CLIENT_ADVANCE_BOOKING_DAYS = 10 as const;
+
+export interface DhakaDateOption {
+  ymd: string;
+  weekdayShort: string;
+  dayNumber: string;
+  monthShort: string;
+  relativeLabel: "Today" | "Tomorrow" | null;
+}
 
 export function getDhakaYmd(date: Date = new Date()): string {
   return new Date(date.getTime() + DHAKA_OFFSET_MS).toISOString().slice(0, 10);
@@ -12,6 +21,52 @@ export function getDhakaYmd(date: Date = new Date()): string {
 export function getDhakaDatePlusDays(days: number, date: Date = new Date()): string {
   const shifted = new Date(date.getTime() + DHAKA_OFFSET_MS + days * 24 * 60 * 60 * 1000);
   return shifted.toISOString().slice(0, 10);
+}
+
+export function getDhakaBookingHorizonDates(
+  daysAhead: number = CLIENT_ADVANCE_BOOKING_DAYS,
+  now: Date = new Date()
+): DhakaDateOption[] {
+  const results: DhakaDateOption[] = [];
+  const weekdayFmt = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Dhaka",
+    weekday: "short",
+  });
+  const monthFmt = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Dhaka",
+    month: "short",
+  });
+
+  for (let offset = 0; offset <= daysAhead; offset += 1) {
+    const instant = new Date(now.getTime() + offset * 24 * 60 * 60 * 1000);
+    const ymd = getDhakaYmd(instant);
+    const dayNumber = ymd.slice(8, 10);
+
+    results.push({
+      ymd,
+      weekdayShort: weekdayFmt.format(instant),
+      dayNumber,
+      monthShort: monthFmt.format(instant),
+      relativeLabel: offset === 0 ? "Today" : offset === 1 ? "Tomorrow" : null,
+    });
+  }
+
+  return results;
+}
+
+export function filterStations(
+  stations: readonly StationOption[],
+  query: string
+): StationOption[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [...stations];
+  return stations.filter(
+    (s) =>
+      s.name.toLowerCase().includes(q) ||
+      s.code.toLowerCase().includes(q) ||
+      s.city.toLowerCase().includes(q) ||
+      s.division.toLowerCase().includes(q)
+  );
 }
 
 export function buildSearchQueryString(query: TrainSearchQuery): string {

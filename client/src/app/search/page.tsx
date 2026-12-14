@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
@@ -17,11 +17,15 @@ import {
 import { Navbar } from "@/components/Navbar";
 import { SearchWidget } from "@/components/SearchWidget";
 import {
+  CLIENT_ADVANCE_BOOKING_DAYS,
+  buildSearchPath,
   fetchStations,
   formatDhakaTime,
   formatDurationLabel,
+  getDhakaBookingHorizonDates,
   getDhakaDatePlusDays,
   searchTrains,
+  type DhakaDateOption,
 } from "@/lib/searchApi";
 import { BANGLADESH_STATIONS } from "@/lib/stations";
 import { BOOKING_CUTOFF_MINUTES, type SeatClass } from "@/types/api";
@@ -244,6 +248,7 @@ function TrainResultCard({ trip }: { trip: SearchTripDto }) {
 }
 
 function SearchPageContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const fallbackDate = getDhakaDatePlusDays(1);
 
@@ -251,6 +256,11 @@ function SearchPageContent() {
   const rawTo = (searchParams.get("to") ?? "CGP").toUpperCase();
   const rawDate = searchParams.get("date") ?? fallbackDate;
   const rawClass = searchParams.get("seatClass") ?? "";
+
+  const [horizonDates, setHorizonDates] = useState<DhakaDateOption[]>([]);
+  useEffect(() => {
+    setHorizonDates(getDhakaBookingHorizonDates(CLIENT_ADVANCE_BOOKING_DAYS));
+  }, []);
 
   const parsedQuery = useMemo(() => {
     return TrainSearchQuerySchema.safeParse({
@@ -361,6 +371,43 @@ function SearchPageContent() {
               </span>
             )}
           </div>
+
+          {/* 10-Day Quick-Switch Date Ribbon */}
+          {horizonDates.length > 0 && (
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              {horizonDates.map((d) => {
+                const isActive = d.ymd === rawDate;
+                return (
+                  <button
+                    key={d.ymd}
+                    type="button"
+                    onClick={() =>
+                      router.push(
+                        buildSearchPath({
+                          from: rawFrom,
+                          to: rawTo,
+                          date: d.ymd,
+                          seatClass: rawClass ? (rawClass as SeatClass) : undefined,
+                        })
+                      )
+                    }
+                    className={`shrink-0 rounded-2xl border px-3.5 py-2 text-left transition ${
+                      isActive
+                        ? "border-emerald-600 bg-emerald-600 text-white shadow-sm shadow-emerald-600/20 dark:border-emerald-400 dark:bg-emerald-500 dark:text-slate-950"
+                        : "border-slate-200/80 bg-white/80 text-slate-700 hover:border-emerald-500/40 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-200"
+                    }`}
+                  >
+                    <span className="block text-[10px] font-semibold uppercase opacity-80">
+                      {d.relativeLabel ?? d.weekdayShort}
+                    </span>
+                    <span className="font-mono text-xs font-bold">
+                      {d.monthShort} {d.dayNumber}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {loading ? (
             <div className="space-y-4">

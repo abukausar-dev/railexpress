@@ -14,11 +14,14 @@ import {
 } from "../src/types/api";
 import {
   buildSearchPath,
+  filterStations,
   formatDhakaTime,
   formatDurationLabel,
+  getDhakaBookingHorizonDates,
   getDhakaDatePlusDays,
   getDhakaYmd,
 } from "../src/lib/searchApi";
+import { BANGLADESH_STATIONS } from "../src/lib/stations";
 import {
   calculateSelectionSubtotalBDT,
   toggleSeatInSelection,
@@ -216,5 +219,33 @@ describe("client domain helpers and validation", () => {
       status: "AVAILABLE",
     });
     expect(cleared.nextState).toEqual({ coachCode: null, seatIds: [] });
+  });
+
+  it("generates 11 Dhaka horizon dates and filters stations by name, code, or city", () => {
+    const fixed = new Date("2026-12-14T10:00:00+06:00");
+    const horizon = getDhakaBookingHorizonDates(10, fixed);
+    expect(horizon).toHaveLength(11);
+    expect(horizon[0]).toMatchObject({
+      ymd: "2026-12-14",
+      relativeLabel: "Today",
+    });
+    expect(horizon[1]).toMatchObject({
+      ymd: "2026-12-15",
+      relativeLabel: "Tomorrow",
+    });
+    expect(horizon[10]).toMatchObject({
+      ymd: "2026-12-24",
+      relativeLabel: null,
+    });
+
+    expect(
+      filterStations(BANGLADESH_STATIONS, "cgp").map((s) => s.code)
+    ).toEqual(["CGP"]);
+    expect(
+      filterStations(BANGLADESH_STATIONS, "brahman").map((s) => s.code)
+    ).toEqual(["BB"]);
+    expect(filterStations(BANGLADESH_STATIONS, "")).toHaveLength(
+      BANGLADESH_STATIONS.length
+    );
   });
 });
