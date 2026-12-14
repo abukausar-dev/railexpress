@@ -20,6 +20,10 @@ import {
   getDhakaYmd,
 } from "../src/lib/searchApi";
 import {
+  calculateSelectionSubtotalBDT,
+  toggleSeatInSelection,
+} from "../src/lib/seatSelection";
+import {
   TrainSearchQuerySchema,
   calculateRefundTier,
   formatBDT,
@@ -152,5 +156,65 @@ describe("client domain helpers and validation", () => {
     expect(formatDhakaTime("2026-12-06T01:00:00.000Z")).toBe("07:00");
     expect(formatDurationLabel(315)).toBe("5h 15m");
     expect(formatDurationLabel(45)).toBe("45m");
+  });
+
+  it("enforces max-6-seat limit, availability, and single-coach selection state", () => {
+    let state = { coachCode: null as string | null, seatIds: [] as string[] };
+
+    // Cutoff closed rejects toggle
+    const closed = toggleSeatInSelection(
+      state,
+      { seatId: "KHA-01", coachCode: "KHA", status: "AVAILABLE" },
+      false
+    );
+    expect(closed.error).toMatch(/cutoff/i);
+    expect(closed.nextState.seatIds).toHaveLength(0);
+
+    // Non-available seat rejected
+    const booked = toggleSeatInSelection(state, {
+      seatId: "KHA-02",
+      coachCode: "KHA",
+      status: "BOOKED",
+    });
+    expect(booked.error).toMatch(/booked/i);
+
+    // Add 6 seats sequentially
+    for (let i = 1; i <= 6; i += 1) {
+      const res = toggleSeatInSelection(state, {
+        seatId: `KHA-0${i}`,
+        coachCode: "KHA",
+        status: "AVAILABLE",
+      });
+      expect(res.error).toBeUndefined();
+      state = res.nextState;
+    }
+    expect(state.seatIds).toHaveLength(6);
+    expect(calculateSelectionSubtotalBDT(state.seatIds.length, 435)).toBe(2610);
+
+    // 7th seat rejected cleanly
+    const seventh = toggleSeatInSelection(state, {
+      seatId: "KHA-07",
+      coachCode: "KHA",
+      status: "AVAILABLE",
+    });
+    expect(seventh.error).toMatch(/6 seats/i);
+    expect(seventh.nextState.seatIds).toHaveLength(6);
+
+    // Switching coach resets cleanly to the new coach
+    const switched = toggleSeatInSelection(state, {
+      seatId: "KA-01",
+      coachCode: "KA",
+      status: "AVAILABLE",
+    });
+    expect(switched.notice).toMatch(/Coach KA/i);
+    expect(switched.nextState).toEqual({ coachCode: "KA", seatIds: ["KA-01"] });
+
+    // Deselecting last seat clears coachCode
+    const cleared = toggleSeatInSelection(switched.nextState, {
+      seatId: "KA-01",
+      coachCode: "KA",
+      status: "AVAILABLE",
+    });
+    expect(cleared.nextState).toEqual({ coachCode: null, seatIds: [] });
   });
 });

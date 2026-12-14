@@ -14,9 +14,9 @@ flowchart LR
     T201 --> T202["TSK-0202 (DONE)"]
     T201 --> T203["TSK-0203 (DONE)"]
     T103 --> T301["TSK-0301 (DONE)"]
-    T103 --> T302["TSK-0302: Seat Map API"]
+    T103 --> T302["TSK-0302 (DONE)"]
     T301 --> T303["TSK-0303 (DONE)"]
-    T302 --> T304["TSK-0304: 3D Cutaway + 2D Seat UI"]
+    T302 --> T304["TSK-0304 (DONE)"]
     T201 --> T401["TSK-0401: Atomic Holds API"]
     T103 --> T401
     T401 --> T402["TSK-0402: Payment Adapter"]
@@ -171,10 +171,10 @@ flowchart LR
   - **Acceptance criteria:** Returns `400` on invalid stop indices, `404` on unknown trip, and accurate status per seat for the exact requested leg.
   - **Testing requirements:** Supertest verification comparing overlapping vs. non-overlapping stop queries on the same trip.
   - **Priority:** `P0`
-  - **Status:** `READY` (`TSK-0103`, `TSK-0301` complete)
+  - **Status:** `DONE`
   - **Subtasks:**
-    - `ST-0302-1` Implement `tripSeatService` grouping seats by coach with segment availability.
-    - `ST-0302-2` Mount `GET /api/trips/:tripId/seats` and add Supertest coverage.
+    - `ST-0302-1` Implement `tripSeatService` grouping seats by coach with segment availability (`DONE`).
+    - `ST-0302-2` Mount `GET /api/trips/:tripId/seats` and add Supertest coverage (`DONE`).
 
 ### FT-09: Client Multi-Stop Search Results UI *(US-001)*
 - **TSK-0303 — Wire Search Widget to `/search` Results & Stop Timeline UI**
@@ -201,10 +201,10 @@ flowchart LR
   - **Acceptance criteria:** Clicking seats in 3D or 2D updates the same selection state (`max 6`), switching 3D ↔ 2D preserves selection, WebGL failure degrades cleanly to 2D, and unauthenticated users are guided to `/login` before locking.
   - **Testing requirements:** Unit tests for max-6-seat guard and selection state helpers + `next build`.
   - **Priority:** `P0`
-  - **Status:** `BLOCKED` (waiting on `TSK-0302`, `TSK-0303`)
+  - **Status:** `DONE`
   - **Subtasks:**
-    - `ST-0304-1` Build Three.js cutaway coach interior with clickable seat meshes + WebGL fallback.
-    - `ST-0304-2` Build `SeatGrid2D`, coach tabs, max-6-seat selection bar, and `/trips/[tripId]` page.
+    - `ST-0304-1` Build Three.js cutaway coach interior with camera presets, hover HUD, Light/Dark themes & WebGL fallback (`DONE`).
+    - `ST-0304-2` Build `SeatGrid2D`, coach tabs, max-6-seat single-class selection bar, and `/trips/[tripId]` page (`DONE`).
 
 ---
 
@@ -389,6 +389,6 @@ flowchart LR
 ## Next Runnable Implementation Tasks
 
 > [!IMPORTANT]
-> **`TSK-0301` & `TSK-0303` are `DONE`.** The following `M3` tasks are next:
-> - **`TSK-0302` (Server — Recommended Next):** Implement `GET /api/trips/:tripId/seats` (`server/`).
-> - **`TSK-0304` (Client — Blocked by `TSK-0302`):** Interactive 3D Cutaway Coach with clickable seats & 2D grid toggle (`/trips/[tripId]`).
+> **Milestone `M3` is complete (`TSK-0301`, `TSK-0302`, `TSK-0303`, `TSK-0304` are `DONE`).** Next up:
+> - **UX Polish Pass (`/` & `/search`):** 10-day quick-pick date strip, custom searchable station selector, homepage hierarchy polish, and Chrome visual QA.
+> - **`TSK-0401` (`READY` — `M4` Start):** Implement `POST /api/holds`, `GET /api/holds/active`, and `DELETE /api/holds/:holdId` (`server/`).

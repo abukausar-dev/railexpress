@@ -1,7 +1,7 @@
 import { apiFetch } from "./api";
 import type { ApiResponse } from "../types/api";
 import type { TrainSearchQuery } from "../types/railway";
-import type { SearchTripDto, StationDto } from "../types/search";
+import type { SearchTripDto, StationDto, TripSeatMapDto } from "../types/search";
 
 const DHAKA_OFFSET_MS = 6 * 60 * 60 * 1000;
 
@@ -65,6 +65,21 @@ export async function searchTrains(
 ): Promise<ApiResponse<{ trips: SearchTripDto[] }>> {
   return apiFetch<{ trips: SearchTripDto[] }>(
     `/api/trains/search?${buildSearchQueryString(query)}`,
+    { cache: "no-store" }
+  );
+}
+
+export async function fetchTripSeats(
+  tripId: string,
+  fromStop: number,
+  toStop: number
+): Promise<ApiResponse<TripSeatMapDto>> {
+  const params = new URLSearchParams({
+    fromStop: String(fromStop),
+    toStop: String(toStop),
+  });
+  return apiFetch<TripSeatMapDto>(
+    `/api/trips/${encodeURIComponent(tripId)}/seats?${params.toString()}`,
     { cache: "no-store" }
   );
 }
