@@ -9,6 +9,7 @@ import { getEnv } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
 import { createRateLimiter } from "./middlewares/rateLimit.js";
 import { healthRouter } from "./routes/health.js";
+import { holdsRouter } from "./routes/holds.js";
 import { profileRouter } from "./routes/profile.js";
 import { stationsRouter } from "./routes/stations.js";
 import { trainsRouter } from "./routes/trains.js";
@@ -55,6 +56,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use(cookieParser());
 
   app.use("/api/health", healthRouter);
+  app.use("/api/holds", holdsRouter);
   app.use("/api/profile", profileRouter);
   app.use("/api/stations", stationsRouter);
   app.use("/api/trains", trainsRouter);

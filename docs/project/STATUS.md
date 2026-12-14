@@ -1,7 +1,7 @@
 # Project Status — RailExpress
 
-- **Current Phase:** **`M3` + UX Polish Pass Complete** → Ready for Milestone **`M4`** (**`TSK-0401`** Atomic Seat Holds)
-- **Last Git Commit (Baseline):** `d4e73ee` on `main` (followed by Option A UX Polish Pass)
+- **Current Phase:** Milestone **`M4` In Progress** (`TSK-0401`, `TSK-0402` + Global Toastify Done) → Ready for **`TSK-0403`** (`POST /api/bookings/checkout` & `GET /api/bookings/verify`), followed by **`TSK-0404`** (`/checkout`, QR ticket & `/verify-pnr`)
+- **Last Git Commit (Baseline):** `9911034` on `main` (followed by global Toastify notifications & `TSK-0401`/`TSK-0402`)
 - **Task Tracker:** See [TASK_BREAKDOWN.md](../engineering/TASK_BREAKDOWN.md) for full `TSK-*` status and dependency DAG.
 
 ## Completed Baseline
@@ -17,10 +17,12 @@
 - **`TSK-0304` (`DONE`):** Built `/trips/[tripId]` Studio 3D Cutaway Coach (`CoachCutawayScene.tsx` with *Overview / Aisle / Top-Down* camera presets, hover HUD, class-specific seat geometry, Light/Dark themes), `SeatGrid2D.tsx` toggle, `WebGLErrorBoundary`, and max-6 single-class booking summary rail (`client/tests/smoke.test.ts`: `7` tests, `11/11` static + dynamic `/trips/[tripId]` Next.js build).
 - **10-Day Trip Horizon Fix (`DONE`):** Added `ensureUpcomingTripsForHorizon` (`server/src/services/tripHorizonService.ts`) across `dayOffset = 0..10` (`ADVANCE_BOOKING_DAYS`), wired into `seed.ts` + server `index.ts` startup, fixed static build-date caching in `FeaturedCorridors.tsx`, and verified MongoDB Atlas trips through `2026-12-24` (`server/`: `5` files, `25` tests passed).
 - **Option A UX Polish Pass (`DONE`):** Replaced native inputs in `SearchWidget` with custom `StationCombobox`, 11-day `Asia/Dhaka` `JourneyDatePicker`, quick-pick date chips & seat-class pills, added `/search` 10-day quick-switch date ribbon, replaced repetitive `/` grid with interactive `CoachFleetShowcase` + horizontal standards ribbon, and refined `Navbar` active states (`client/tests/smoke.test.ts`: `8` tests, `11/11` Next.js build).
+- **Global Toast Notification System (`DONE`):** Added theme-synced `ToastProvider` (`useToast()`) in `client/src/components/ToastProvider.tsx` across Light & Dark modes and wired success/info/warning/error toasts for login, logout, registration, email verification, password reset, profile updates, search validation, and 3D/2D seat selection/unselection (`client/tests/smoke.test.ts`: `9` tests, `11/11` + `/trips/[tripId]` Next.js build).
+- **`TSK-0401` & `TSK-0402` (`DONE`):** Implemented atomic 10-minute seat locking (`POST /api/holds`, `GET /api/holds/active`, `DELETE /api/holds/:holdId` in `holdService.ts` + `holds.ts` enforcing `emailVerified`, 1 hold/user, max 6 single-class seats, 30m cutoff, and parallel contention safety) plus `PaymentGateway` + `SimulatedPaymentGateway` (`server/tests/`: `7` files, `30` tests passed).
 
 ## Next Runnable Tasks
-1. **`TSK-0401` (`READY` — Recommended Next, `M4` Start):** Implement `POST /api/holds`, `GET /api/holds/active`, and `DELETE /api/holds/:holdId` (`server/`).
-2. **`TSK-0402` (Blocked by `TSK-0401`):** Implement `PaymentGateway` interface & `SimulatedPaymentGateway`.
+1. **`TSK-0403` (`READY` — Recommended Next, `M4`):** Implement `POST /api/bookings/checkout` & `GET /api/bookings/verify` (`server/`).
+2. **`TSK-0404` (`BLOCKED` on `TSK-0403`):** Build `/checkout` countdown, `/bookings/[pnr]` QR E-Ticket & `/verify-pnr` UI (plus checkout/hold/payment toasts).
 
 ## Local Environment Status
 - `server/.env` and `client/.env.local` configured locally; MongoDB Atlas connected (`Stations=8, Trains=4, NewTrips=28, NewDemoUsers=2`) and verified on `http://localhost:3000` + `http://localhost:5000`. Google OAuth credentials (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`) intentionally deferred until later.

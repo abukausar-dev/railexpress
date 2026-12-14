@@ -17,9 +17,9 @@ flowchart LR
     T103 --> T302["TSK-0302 (DONE)"]
     T301 --> T303["TSK-0303 (DONE)"]
     T302 --> T304["TSK-0304 (DONE)"]
-    T201 --> T401["TSK-0401: Atomic Holds API"]
+    T201 --> T401["TSK-0401 (DONE)"]
     T103 --> T401
-    T401 --> T402["TSK-0402: Payment Adapter"]
+    T401 --> T402["TSK-0402 (DONE)"]
     T401 --> T403["TSK-0403: Checkout & QR PNR API"]
     T402 --> T403
     T304 --> T404["TSK-0404: Client Checkout & E-Ticket"]
@@ -220,10 +220,10 @@ flowchart LR
   - **Acceptance criteria:** Enforces `emailVerified === true`, `1..6` seats, `>= 30m` boarding cutoff, `1` active hold/user (`409 ACTIVE_HOLD_EXISTS`), non-overlapping reuse succeeds, and parallel overlapping lock requests yield exactly 1 winner and `409 SEAT_CONFLICT` for losers.
   - **Testing requirements:** Vitest + Supertest integration + `Promise.all` concurrency race test.
   - **Priority:** `P0`
-  - **Status:** `READY` (`TSK-0103`, `TSK-0201` complete)
+  - **Status:** `DONE`
   - **Subtasks:**
-    - `ST-0401-1` Implement atomic `holdService` (create, get active, release) with lazy expired-lock cleanup.
-    - `ST-0401-2` Mount `/api/holds` routes with `requireAuth` + `requireVerifiedEmail` + rate limit, and write concurrency tests.
+    - `ST-0401-1` Implement atomic `holdService` (create, get active, release) with lazy expired-lock cleanup (`DONE`).
+    - `ST-0401-2` Mount `/api/holds` routes with `requireAuth` + `requireVerifiedEmail` + rate limit, and write concurrency tests (`DONE`).
 
 ### FT-12: Payment Adapter & Simulated Gateway *(FR-010, NFR-002)*
 - **TSK-0402 — Implement `PaymentGateway` Interface & `SimulatedPaymentGateway`**
@@ -235,10 +235,10 @@ flowchart LR
   - **Acceptance criteria:** `FAILED` and `TIMED_OUT` persist `payments` audit records without consuming the active `seat_holds` record; `SUCCESS` returns `PAID` + `providerTxnId`.
   - **Testing requirements:** Unit tests for `SUCCESS`, `FAILED`, `TIMEOUT`, and refund simulation.
   - **Priority:** `P0`
-  - **Status:** `BLOCKED` (waiting on `TSK-0401`)
+  - **Status:** `DONE`
   - **Subtasks:**
-    - `ST-0402-1` Define `PaymentGateway` contract and `SimulatedPaymentGateway`.
-    - `ST-0402-2` Add Vitest unit tests for simulated outcomes and refunds.
+    - `ST-0402-1` Define `PaymentGateway` contract and `SimulatedPaymentGateway` (`DONE`).
+    - `ST-0402-2` Add Vitest unit tests for simulated outcomes and refunds (`DONE`).
 
 ### FT-13: Checkout ACID Transaction, Signed QR PNR & Public Verify *(FR-009, FR-011, FR-012)*
 - **TSK-0403 — Implement `POST /api/bookings/checkout` & `GET /api/bookings/verify`**
@@ -250,7 +250,7 @@ flowchart LR
   - **Acceptance criteria:** Duplicate `idempotencyKey` returns original booking without double-booking; `FAILED`/`TIMEOUT` preserves hold for successful retry; expired hold returns `409`; signed QR JWT verifies cleanly; public `/verify` omits NID/Passport & account secrets.
   - **Testing requirements:** Supertest tests covering success, retry after failed/timed-out payment, idempotency, expired hold rejection, and public verify masking.
   - **Priority:** `P0`
-  - **Status:** `BLOCKED` (waiting on `TSK-0401`, `TSK-0402`)
+  - **Status:** `READY` (`TSK-0401`, `TSK-0402` complete)
   - **Subtasks:**
     - `ST-0403-1` Build `qrTicket.ts` (sign/verify E-Ticket QR JWT) and `bookingService.checkout()`.
     - `ST-0403-2` Mount `POST /api/bookings/checkout` & `GET /api/bookings/verify` + Supertest suite.
@@ -389,6 +389,6 @@ flowchart LR
 ## Next Runnable Implementation Tasks
 
 > [!IMPORTANT]
-> **Milestone `M3` is complete (`TSK-0301`, `TSK-0302`, `TSK-0303`, `TSK-0304` are `DONE`).** Next up:
-> - **UX Polish Pass (`/` & `/search`):** 10-day quick-pick date strip, custom searchable station selector, homepage hierarchy polish, and Chrome visual QA.
-> - **`TSK-0401` (`READY` — `M4` Start):** Implement `POST /api/holds`, `GET /api/holds/active`, and `DELETE /api/holds/:holdId` (`server/`).
+> **`TSK-0401` & `TSK-0402` are `DONE`.** Next in Milestone `M4`:
+> - **`TSK-0403` (`READY` — Recommended Next):** Implement `POST /api/bookings/checkout` & `GET /api/bookings/verify` (`server/`).
+> - **`TSK-0404` (Client — Blocked by `TSK-0403`):** Build `/checkout` countdown, `/bookings/[pnr]` QR E-Ticket & `/verify-pnr` UI (plus checkout/payment toasts).
