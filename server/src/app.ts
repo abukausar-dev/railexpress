@@ -13,8 +13,10 @@ const helmetFn: () => express.RequestHandler =
   ).default ?? (helmetModule as unknown as () => express.RequestHandler);
 import { getAuth, type RailExpressAuth } from "./auth/betterAuth.js";
 import { getEnv } from "./config/env.js";
+import { connectDatabase } from "./db/mongo.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
 import { createRateLimiter } from "./middlewares/rateLimit.js";
+import { ensureUpcomingTripsForHorizon } from "./services/tripHorizonService.js";
 import { adminRouter } from "./routes/admin.js";
 import { bookingsRouter } from "./routes/bookings.js";
 import { healthRouter } from "./routes/health.js";
@@ -35,9 +37,33 @@ export interface CreateAppOptions {
   stripeGateway?: StripeGateway;
 }
 
+let serverlessInitPromise: Promise<void> | null = null;
+
+function ensureServerlessDb(): Promise<void> {
+  if (!serverlessInitPromise) {
+    serverlessInitPromise = (async () => {
+      const env = getEnv();
+      if (env.MONGODB_URI) {
+        const db = await connectDatabase();
+        await ensureUpcomingTripsForHorizon(db);
+      }
+    })().catch((err) => {
+      serverlessInitPromise = null;
+      throw err;
+    });
+  }
+  return serverlessInitPromise;
+}
+
 export function createApp(options: CreateAppOptions = {}) {
   const env = getEnv();
   const app = express();
+
+  if (process.env.VERCEL === "1" && !options.db) {
+    app.use((_req, _res, next) => {
+      ensureServerlessDb().then(() => next(), next);
+    });
+  }
 
   if (options.auth) {
     app.locals.auth = options.auth;
@@ -84,6 +110,17 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use(express.urlencoded({ extended: false, limit: "1mb" }));
   app.use(cookieParser());
 
+  app.get("/", (_req, res) => {
+    res.status(200).json({
+      success: true,
+      data: {
+        service: "railexpress-api",
+        status: "ok",
+        health: "/api/health",
+      },
+    });
+  });
+
   app.use("/api/admin", adminRouter);
   app.use("/api/health", healthRouter);
   app.use("/api/holds", holdsRouter);
@@ -100,3 +137,6 @@ export function createApp(options: CreateAppOptions = {}) {
 
   return app;
 }
+
+const defaultApp = createApp();
+export default defaultApp;
