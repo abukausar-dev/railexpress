@@ -3,7 +3,14 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  Component,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   AlertCircle,
   ArrowLeft,
@@ -15,11 +22,13 @@ import {
   Grid2x2,
   Loader2,
   Lock,
+  RefreshCw,
   Sparkles,
   TrainFront,
   X,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import { BookingProgressBar } from "@/components/BookingProgressBar";
 import { useToast } from "@/components/ToastProvider";
 import type { CoachCameraPreset } from "@/components/three/CoachCutawayScene";
 import { SeatGrid2D } from "@/components/trips/SeatGrid2D";
@@ -29,7 +38,16 @@ import {
   formatHoldCountdown,
   releaseSeatHold,
 } from "@/lib/bookingApi";
-import { formatDhakaTime, formatDurationLabel } from "@/lib/searchApi";
+import {
+  buildLoginRedirectUrl,
+  consumePendingSeatSelection,
+  savePendingSeatSelection,
+} from "@/lib/navigation";
+import {
+  fetchTripSeats,
+  formatDhakaTime,
+  formatDurationLabel,
+} from "@/lib/searchApi";
 import {
   calculateSelectionSubtotalBDT,
   toggleSeatInSelection,
@@ -83,7 +101,7 @@ const CAMERA_PRESETS: readonly { id: CoachCameraPreset; label: string }[] = [
 ];
 
 export function CoachSelectorWorkspace({
-  data,
+  data: initialData,
   initialSeatClass,
 }: {
   data: TripSeatMapDto;
@@ -92,6 +110,15 @@ export function CoachSelectorWorkspace({
   const router = useRouter();
   const { user } = useAuth();
   const toast = useToast();
+
+  const [data, setData] = useState<TripSeatMapDto>(initialData);
+  const [syncing, setSyncing] = useState(false);
+
+  useEffect(() => {
+    setData(initialData);
+  }, [initialData]);
+
+  const tripDraftKey = `${initialData.trip.tripId}:${initialData.trip.fromStopIndex}:${initialData.trip.toStopIndex}`;
 
   const initialCoach =
     data.coaches.find((c) => c.seatClass === initialSeatClass)?.coachCode ??
@@ -113,6 +140,85 @@ export function CoachSelectorWorkspace({
     type: "notice" | "error" | "ready";
     text: string;
   } | null>(null);
+
+  const refreshSeatMap = useCallback(
+    async (silent: boolean = true) => {
+      if (!silent) setSyncing(true);
+      try {
+        const res = await fetchTripSeats(
+          data.trip.tripId,
+          data.trip.fromStopIndex,
+          data.trip.toStopIndex,
+        );
+        if (!res.success) return;
+        const fresh = res.data;
+        setData(fresh);
+
+        setSelection((prev) => {
+          if (!prev.coachCode || prev.seatIds.length === 0) return prev;
+          const coach = fresh.coaches.find(
+            (c) => c.coachCode === prev.coachCode,
+          );
+          if (!coach) return { coachCode: null, seatIds: [] };
+          const avail = new Set(
+            coach.seats
+              .filter((s) => s.status === "AVAILABLE")
+              .map((s) => s.seatId),
+          );
+          const remaining = prev.seatIds.filter((id) => avail.has(id));
+          if (remaining.length !== prev.seatIds.length) {
+            const lost = prev.seatIds.filter((id) => !avail.has(id));
+            toast.warning(
+              "Seat availability changed",
+              `Seat(s) ${lost.join(", ")} were just taken and removed from your selection.`,
+            );
+            return {
+              coachCode: remaining.length > 0 ? prev.coachCode : null,
+              seatIds: remaining,
+            };
+          }
+          return prev;
+        });
+      } catch {
+        // Non-blocking background sync
+      } finally {
+        if (!silent) setSyncing(false);
+      }
+    },
+    [data.trip.tripId, data.trip.fromStopIndex, data.trip.toStopIndex, toast],
+  );
+
+  // Restore guest-selected seats after returning from /login
+  useEffect(() => {
+    if (!user) return;
+    const draft = consumePendingSeatSelection(tripDraftKey);
+    if (!draft || !draft.coachCode || draft.seatIds.length === 0) return;
+    const coach = data.coaches.find((c) => c.coachCode === draft.coachCode);
+    if (!coach) return;
+    const avail = new Set(
+      coach.seats.filter((s) => s.status === "AVAILABLE").map((s) => s.seatId),
+    );
+    const validSeats = draft.seatIds.filter((id) => avail.has(id));
+    if (validSeats.length > 0) {
+      setActiveCoachCode(draft.coachCode);
+      setSelection({ coachCode: draft.coachCode, seatIds: validSeats });
+      toast.info(
+        "Seats restored",
+        `Your selected seat(s) ${validSeats.join(", ")} are ready to lock.`,
+      );
+    }
+  }, [user, tripDraftKey, data.coaches, toast]);
+
+  // Smart 15s background polling (pauses when tab is hidden)
+  useEffect(() => {
+    if (!data.trip.bookable) return;
+    const id = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refreshSeatMap(true);
+      }
+    }, 15_000);
+    return () => window.clearInterval(id);
+  }, [data.trip.bookable, refreshSeatMap]);
 
   useEffect(() => {
     try {
@@ -211,6 +317,7 @@ export function CoachSelectorWorkspace({
 
   return (
     <div className="space-y-6">
+      <BookingProgressBar currentStep={2} />
       {/* Route & Train Header */}
       <div className="surface-card rounded-3xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -251,10 +358,20 @@ export function CoachSelectorWorkspace({
               Online booking closed (&lt;{BOOKING_CUTOFF_MINUTES}m cutoff)
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-              <Sparkles className="h-3.5 w-3.5" />
-              Live Segment Seat Map
-            </span>
+            <button
+              type="button"
+              onClick={() => void refreshSeatMap(false)}
+              disabled={syncing}
+              title="Auto-syncs every 15s · Click to refresh now"
+              className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500/20 disabled:opacity-60 dark:text-emerald-300"
+            >
+              {syncing ? (
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              Live Sync · 15s
+            </button>
           )}
         </div>
 
@@ -551,13 +668,20 @@ export function CoachSelectorWorkspace({
             )}
 
             {!user ? (
-              <Link
-                href="/login"
+              <button
+                type="button"
+                onClick={() => {
+                  if (selection.seatIds.length > 0) {
+                    savePendingSeatSelection(tripDraftKey, selection);
+                  }
+                  const returnPath = `/trips/${data.trip.tripId}?fromStop=${data.trip.fromStopIndex}&toStop=${data.trip.toStopIndex}`;
+                  router.push(buildLoginRedirectUrl(returnPath));
+                }}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
               >
                 <Lock className="h-4 w-4" />
                 Sign In to Lock Seats
-              </Link>
+              </button>
             ) : (
               <button
                 type="button"
@@ -577,6 +701,9 @@ export function CoachSelectorWorkspace({
                     if (!res.success) {
                       setFeedback({ type: "error", text: res.error.message });
                       toast.error("Could not lock seats", res.error.message);
+                      if (res.error.code === "SEAT_CONFLICT") {
+                        void refreshSeatMap(false);
+                      }
                       return;
                     }
                     setActiveHold(res.data.hold);

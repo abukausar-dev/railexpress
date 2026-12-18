@@ -11,6 +11,7 @@ import {
   GoogleContinueButton,
 } from "@/components/auth/AuthCardShell";
 import { authClient } from "@/lib/authClient";
+import { getDefaultPostLoginPath, getSafeNextPath } from "@/lib/navigation";
 import { LoginFormSchema } from "@/types/auth";
 
 const OAUTH_ERRORS: Record<string, string> = {
@@ -25,6 +26,7 @@ function LoginFormContent() {
   const toast = useToast();
 
   const oauthErrorParam = searchParams.get("error");
+  const safeNextPath = getSafeNextPath(searchParams.get("next"));
   const initialError = oauthErrorParam
     ? (OAUTH_ERRORS[oauthErrorParam] ?? "Sign-in could not be completed.")
     : null;
@@ -70,8 +72,12 @@ function LoginFormContent() {
       }
 
       await refreshUser();
+      const sessionRes = await authClient.getSession();
+      const signedInRole = (
+        sessionRes.data?.user as { role?: string } | undefined
+      )?.role;
       toast.success("Welcome back!", "You are now signed in to RailExpress.");
-      router.push("/profile");
+      router.push(safeNextPath ?? getDefaultPostLoginPath(signedInRole));
     } catch {
       const msg = "Unable to reach the Express API server.";
       setError(msg);

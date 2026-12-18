@@ -2,6 +2,12 @@ export type Locale = "en" | "bn";
 
 export interface UiDictionary {
   brandSubtitle: string;
+  steps: {
+    search: string;
+    seats: string;
+    checkout: string;
+    ticket: string;
+  };
   nav: {
     searchTrains: string;
     corridors: string;
@@ -48,6 +54,12 @@ export interface UiDictionary {
 export const DICTIONARIES: Record<Locale, UiDictionary> = {
   en: {
     brandSubtitle: "Bangladesh Intercity",
+    steps: {
+      search: "Search",
+      seats: "Select Seats",
+      checkout: "Passenger & Pay",
+      ticket: "E-Ticket",
+    },
     nav: {
       searchTrains: "Search Trains",
       corridors: "Corridors",
@@ -95,6 +107,12 @@ export const DICTIONARIES: Record<Locale, UiDictionary> = {
   },
   bn: {
     brandSubtitle: "বাংলাদেশ আন্তঃনগর",
+    steps: {
+      search: "ট্রেন খুঁজুন",
+      seats: "সিট নির্বাচন",
+      checkout: "যাত্রী ও পেমেন্ট",
+      ticket: "ই-টিকিট",
+    },
     nav: {
       searchTrains: "ট্রেন খুঁজুন",
       corridors: "রুটসমূহ",

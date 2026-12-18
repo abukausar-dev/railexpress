@@ -14,9 +14,11 @@ import {
   TrainFront,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import { BookingProgressBar } from "@/components/BookingProgressBar";
 import { Navbar } from "@/components/Navbar";
 import { useToast } from "@/components/ToastProvider";
 import { fetchBookingByPnr } from "@/lib/bookingApi";
+import { buildLoginRedirectUrl } from "@/lib/navigation";
 import { formatDhakaTime } from "@/lib/searchApi";
 import type { BookingDto } from "@/types/booking";
 import { formatBDT } from "@/types/railway";
@@ -58,7 +60,11 @@ export default function BookingTicketPage() {
 
   useEffect(() => {
     if (!authLoading && !user) {
-      router.replace("/login");
+      router.replace(
+        buildLoginRedirectUrl(
+          pnr ? `/bookings/${encodeURIComponent(pnr)}` : "/bookings",
+        ),
+      );
       return;
     }
     if (user && pnr) {
@@ -109,6 +115,7 @@ export default function BookingTicketPage() {
           </div>
         ) : (
           <div className="space-y-5">
+            <BookingProgressBar currentStep={4} />
             <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
               <div>
                 <span className="text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400">

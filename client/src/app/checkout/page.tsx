@@ -24,6 +24,7 @@ import {
   TrainFront,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import { BookingProgressBar } from "@/components/BookingProgressBar";
 import { Navbar } from "@/components/Navbar";
 import { useToast } from "@/components/ToastProvider";
 import {
@@ -37,6 +38,7 @@ import {
   releaseSeatHold,
   submitBookingCheckout,
 } from "@/lib/bookingApi";
+import { buildLoginRedirectUrl } from "@/lib/navigation";
 import { formatDhakaTime } from "@/lib/searchApi";
 import {
   CheckoutPassengersSchema,
@@ -174,7 +176,7 @@ function CheckoutPageContent() {
 
   useEffect(() => {
     if (!authLoading && !user) {
-      router.replace("/login");
+      router.replace(buildLoginRedirectUrl("/checkout"));
       return;
     }
     if (user) {
@@ -369,6 +371,7 @@ function CheckoutPageContent() {
         <div className="rail-grid-bg pointer-events-none absolute inset-0 opacity-60" />
 
         <div className="relative mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+          <BookingProgressBar currentStep={3} />
           {loading || authLoading ? (
             <div className="surface-card flex items-center justify-center gap-2 rounded-3xl p-12 text-sm text-slate-600 dark:text-slate-300">
               <Loader2 className="h-5 w-5 animate-spin text-emerald-600 dark:text-emerald-400" />
@@ -405,6 +408,23 @@ function CheckoutPageContent() {
                 className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950"
               >
                 Search Trains
+              </Link>
+            </div>
+          ) : countdown.expired ? (
+            <div className="surface-card mx-auto max-w-xl rounded-3xl border-rose-500/35 p-10 text-center">
+              <Clock className="mx-auto h-10 w-10 text-rose-500" />
+              <h1 className="mt-3 text-xl font-extrabold text-slate-900 dark:text-white">
+                Your 10-Minute Seat Hold Expired
+              </h1>
+              <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
+                Seats {hold.seatIds.join(", ")} on #{hold.trainNumber} {hold.trainName} have been released back to live inventory.
+              </p>
+              <Link
+                href={`/trips/${hold.tripId}?fromStop=${hold.fromStopIndex}&toStop=${hold.toStopIndex}`}
+                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Return to Seat Map & Pick Again
               </Link>
             </div>
           ) : (
@@ -468,6 +488,39 @@ function CheckoutPageContent() {
                 </div>
 
                 {/* Per-seat Passenger Cards */}
+                {passengers.length > 1 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/70 px-4 py-2.5 text-xs dark:border-white/10 dark:bg-white/5">
+                    <span className="text-slate-600 dark:text-slate-300">
+                      Booking {passengers.length} seats? Apply lead passenger phone & email to all seats.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const lead = passengers[0];
+                        if (!lead) return;
+                        setPassengers((prev) =>
+                          prev.map((item, i) =>
+                            i === 0
+                              ? item
+                              : {
+                                  ...item,
+                                  phone: item.phone || lead.phone,
+                                  email: item.email || lead.email,
+                                }
+                          )
+                        );
+                        toast.info(
+                          "Contact copied",
+                          "Lead passenger phone & email applied to all seats."
+                        );
+                      }}
+                      className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-1 font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:border-emerald-400/30 dark:text-emerald-300"
+                    >
+                      Copy Lead Contact to All
+                    </button>
+                  </div>
+                )}
+
                 <div className="space-y-4">
                   {passengers.map((p, idx) => (
                     <div key={p.seatId} className="surface-card rounded-3xl p-5 sm:p-6">

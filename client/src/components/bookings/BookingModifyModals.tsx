@@ -458,6 +458,45 @@ export function RescheduleModal({
                     })}
                   </div>
                 )}
+
+                {activeCoach && targetSeatIds.length === requiredCount && (
+                  <div className="surface-subtle space-y-1 rounded-2xl p-3 text-xs">
+                    {(() => {
+                      const newTotal = activeCoach.fareBDT * requiredCount;
+                      const diff = newTotal - booking.totalAmountBDT;
+                      return (
+                        <>
+                          <div className="flex justify-between">
+                            <span className="text-slate-500 dark:text-slate-400">
+                              New Total ({requiredCount} × {formatBDT(activeCoach.fareBDT)})
+                            </span>
+                            <span className="font-mono font-bold text-slate-900 dark:text-white">
+                              {formatBDT(newTotal)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-slate-500 dark:text-slate-400">
+                              Fare Adjustment
+                            </span>
+                            <span
+                              className={`font-mono font-bold ${
+                                diff > 0
+                                  ? "text-amber-600 dark:text-amber-300"
+                                  : "text-emerald-600 dark:text-emerald-300"
+                              }`}
+                            >
+                              {diff > 0
+                                ? `+${formatBDT(diff)} upgrade charge`
+                                : diff < 0
+                                  ? `-${formatBDT(Math.abs(diff))} instant refund`
+                                  : "৳0 (even exchange)"}
+                            </span>
+                          </div>
+                        </>
+                      );
+                    })()}
+                  </div>
+                )}
               </div>
             ) : null}
           </div>

@@ -16,6 +16,9 @@ import { recordAuditLog } from "./auditService.js";
 import { formatBookingDto } from "./bookingService.js";
 import type { PaymentGateway } from "./payment/PaymentGateway.js";
 import { simulatedPaymentGateway } from "./payment/SimulatedPaymentGateway.js";
+import { createSslCommerzGatewayFromEnv } from "./payment/SslCommerzGateway.js";
+import { createStripeGatewayFromEnv } from "./payment/StripeGateway.js";
+import { sendBookingCancelledEmail } from "./mailer.js";
 
 export async function toggleTripSeatBlocks(
   db: Db,
@@ -106,7 +109,6 @@ export async function cancelTripByAdmin(
   const actorId = parseObjectId(actorIdRaw, "actorId");
   const tripId = parseObjectId(tripIdRaw, "tripId");
   const now = options.now ?? new Date();
-  const gateway = options.gateway ?? simulatedPaymentGateway;
   const cols = getCollections(db);
 
   const trip = await cols.trips.findOne({ _id: tripId });
@@ -145,8 +147,19 @@ export async function cancelTripByAdmin(
       ? paymentByBookingId.get(booking._id.toHexString())
       : undefined;
     if (paidPayment) {
-      await gateway.refundPayment({
+      const refundGateway: PaymentGateway =
+        options.gateway ??
+        (paidPayment.provider === "SSLCOMMERZ"
+          ? createSslCommerzGatewayFromEnv() ?? simulatedPaymentGateway
+          : paidPayment.provider === "STRIPE"
+            ? createStripeGatewayFromEnv() ?? simulatedPaymentGateway
+            : simulatedPaymentGateway);
+      await refundGateway.refundPayment({
         providerTxnId: paidPayment.providerTxnId,
+        ...(paidPayment.bankTranId ? { bankTranId: paidPayment.bankTranId } : {}),
+        ...(paidPayment.stripePaymentIntentId
+          ? { stripePaymentIntentId: paidPayment.stripePaymentIntentId }
+          : {}),
         refundAmountBDT: booking.totalAmountBDT,
         reason: options.reason
           ? `Admin trip cancel: ${options.reason}`
@@ -240,6 +253,21 @@ export async function cancelTripByAdmin(
   } else {
     await applyTripCancel();
   }
+
+  // Notify affected passengers (best-effort, non-blocking)
+  await Promise.all(
+    confirmedBookings
+      .filter((b) => b.passengers[0]?.email)
+      .map((b) =>
+        sendBookingCancelledEmail({
+          to: b.passengers[0]!.email,
+          pnr: b.pnr,
+          cancelledSeatIds: b.seatIds,
+          refundAmountBDT: b.totalAmountBDT,
+          reason: options.reason ?? "Trip cancelled by RailExpress Operations (100% refund).",
+        })
+      )
+  );
 
   return {
     tripId: tripId.toHexString(),

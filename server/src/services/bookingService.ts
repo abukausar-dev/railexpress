@@ -27,6 +27,10 @@ import {
   isBookingOpenForBoardingStop,
 } from "../utils/segments.js";
 import { signQrTicketToken, verifyQrTicketToken } from "../utils/qrTicket.js";
+import {
+  sendBookingCancelledEmail,
+  sendBookingConfirmedEmail,
+} from "./mailer.js";
 import type { PaymentGateway } from "./payment/PaymentGateway.js";
 import { simulatedPaymentGateway } from "./payment/SimulatedPaymentGateway.js";
 import { createSslCommerzGatewayFromEnv } from "./payment/SslCommerzGateway.js";
@@ -410,6 +414,17 @@ export async function settleHoldIntoBooking(
     }
   } else {
     await applySettlement();
+  }
+
+  if (bookingDoc.passengers[0]?.email) {
+    await sendBookingConfirmedEmail({
+      to: bookingDoc.passengers[0].email,
+      pnr: bookingDoc.pnr,
+      trainLabel: `#${bookingDoc.trainNumber} ${bookingDoc.trainName}`,
+      corridor: `${bookingDoc.fromStationCode} -> ${bookingDoc.toStationCode}`,
+      seatIds: bookingDoc.seatIds,
+      totalAmountBDT: bookingDoc.totalAmountBDT,
+    });
   }
 
   return { bookingDoc, paymentDoc };
@@ -802,6 +817,15 @@ export async function cancelBookingByUser(
     }
   } else {
     await applyCancel();
+  }
+
+  if (booking.passengers[0]?.email) {
+    await sendBookingCancelledEmail({
+      to: booking.passengers[0].email,
+      pnr: booking.pnr,
+      cancelledSeatIds: booking.seatIds,
+      refundAmountBDT: refund.refundAmountBDT,
+    });
   }
 
   return {

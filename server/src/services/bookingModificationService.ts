@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { ObjectId, type ClientSession, type Db, type MongoClient } from "mongodb";
 import { getCollections } from "../db/collections.js";
 import { AppError } from "../middlewares/errorHandler.js";
@@ -22,6 +23,10 @@ import {
   isBookingOpenForBoardingStop,
 } from "../utils/segments.js";
 import { cancelBookingByUser, formatBookingDto } from "./bookingService.js";
+import {
+  sendBookingCancelledEmail,
+  sendBookingRescheduledEmail,
+} from "./mailer.js";
 import type { PaymentGateway } from "./payment/PaymentGateway.js";
 import { simulatedPaymentGateway } from "./payment/SimulatedPaymentGateway.js";
 import { createSslCommerzGatewayFromEnv } from "./payment/SslCommerzGateway.js";
@@ -242,6 +247,16 @@ export async function cancelBookingSeatsByUser(
     await applyPartialCancel();
   }
 
+  if (booking.passengers[0]?.email) {
+    await sendBookingCancelledEmail({
+      to: booking.passengers[0].email,
+      pnr: booking.pnr,
+      cancelledSeatIds: input.seatIds,
+      refundAmountBDT: refund.refundAmountBDT,
+      isPartial: true,
+    });
+  }
+
   return {
     booking: await formatBookingDto(updatedBooking),
     cancelledSeatIds: [...input.seatIds],
@@ -409,6 +424,43 @@ export async function rescheduleBookingByUser(
     status: "PAID",
   });
 
+  // If upgrading to a more expensive class/train, settle & record the upgrade fare delta
+  let upgradePaymentDoc: PaymentDoc | null = null;
+  if (fareDifferenceBDT > 0) {
+    const upgradeGateway = options.gateway ?? simulatedPaymentGateway;
+    const upgradeIdempotencyKey = `reschedule-${booking.pnr}-${crypto.randomBytes(6).toString("hex")}`;
+    const upgradePay = await upgradeGateway.initiatePayment({
+      holdId: `reschedule-${booking.pnr}`,
+      userId: userId.toHexString(),
+      amountBDT: fareDifferenceBDT,
+      idempotencyKey: upgradeIdempotencyKey,
+      methodHint: "SIMULATED_CARD",
+      simulatedOutcome: "SUCCESS",
+    });
+    if (upgradePay.status !== "PAID") {
+      throw new AppError(
+        402,
+        "PAYMENT_FAILED",
+        upgradePay.failureReason ?? "Upgrade fare settlement failed."
+      );
+    }
+    upgradePaymentDoc = {
+      _id: new ObjectId(),
+      idempotencyKey: upgradeIdempotencyKey,
+      holdId: `reschedule-${booking.pnr}`,
+      bookingId: booking._id,
+      userId,
+      provider: upgradePay.provider,
+      providerTxnId: upgradePay.providerTxnId,
+      methodHint: "RESCHEDULE_UPGRADE",
+      amountBDT: fareDifferenceBDT,
+      refundAmountBDT: 0,
+      status: "PAID",
+      createdAt: now,
+      updatedAt: now,
+    };
+  }
+
   // If downgrading to a cheaper class/train, refund the fare difference
   if (refundAmountBDT > 0 && paidPayment) {
     const gateway = resolveRefundGateway(paidPayment, options.gateway);
@@ -563,6 +615,10 @@ export async function rescheduleBookingByUser(
       opt
     );
 
+    if (upgradePaymentDoc) {
+      await cols.payments.insertOne(upgradePaymentDoc, opt);
+    }
+
     if (refundAmountBDT > 0 && paidPayment?._id) {
       await cols.payments.updateOne(
         { _id: paidPayment._id },
@@ -590,6 +646,17 @@ export async function rescheduleBookingByUser(
     }
   } else {
     await applyReschedule();
+  }
+
+  if (remappedPassengers[0]?.email) {
+    await sendBookingRescheduledEmail({
+      to: remappedPassengers[0].email,
+      pnr: booking.pnr,
+      newTrainLabel: `#${targetTrip.trainNumber} ${targetTrip.trainName}`,
+      newSeatIds: input.targetSeatIds,
+      fareDifferenceBDT,
+      refundAmountBDT,
+    });
   }
 
   return {

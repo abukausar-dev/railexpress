@@ -38,6 +38,7 @@ import {
   fetchMyBookings,
   releaseSeatHold,
 } from "@/lib/bookingApi";
+import { buildLoginRedirectUrl } from "@/lib/navigation";
 import {
   categorizeBooking,
   computePassengerDashboardStats,
@@ -139,7 +140,7 @@ export default function MyBookingsPage() {
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
-      router.replace("/login");
+      router.replace(buildLoginRedirectUrl("/bookings"));
       return;
     }
     void loadBookings();

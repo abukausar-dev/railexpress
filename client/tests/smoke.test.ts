@@ -6,6 +6,11 @@ import {
 } from "../src/lib/adminHelpers";
 import { getDictionary } from "../src/i18n/dictionaries";
 import {
+  buildLoginRedirectUrl,
+  getDefaultPostLoginPath,
+  getSafeNextPath,
+} from "../src/lib/navigation";
+import {
   ChangePasswordFormSchema,
   LoginFormSchema,
   RegisterFormSchema,
@@ -510,5 +515,16 @@ describe("client domain helpers and validation", () => {
     expect(csv).toContain("PNR,Status,TrainNumber");
     expect(csv).toContain('"Suborna, ""Express"""');
     expect(csv).toContain("KA-01 KA-02");
+  });
+
+  it("validates safe ?next= redirect paths and role-based post-login defaults", () => {
+    expect(getSafeNextPath("/trips/abc?fromStop=0&toStop=2")).toBe(
+      "/trips/abc?fromStop=0&toStop=2"
+    );
+    expect(getSafeNextPath("//evil.com/phish")).toBeNull();
+    expect(getSafeNextPath("https://evil.com")).toBeNull();
+    expect(buildLoginRedirectUrl("/checkout")).toBe("/login?next=%2Fcheckout");
+    expect(getDefaultPostLoginPath("ADMIN")).toBe("/admin");
+    expect(getDefaultPostLoginPath("USER")).toBe("/bookings");
   });
 });
