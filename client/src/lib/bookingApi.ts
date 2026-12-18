@@ -2,6 +2,7 @@ import { apiFetch } from "./api";
 import type { ApiResponse } from "../types/api";
 import type {
   BookingDto,
+  CancelBookingResponseDto,
   CheckoutResponseDto,
   CreateHoldInput,
   HoldDto,
@@ -85,6 +86,26 @@ export async function fetchBookingByPnr(
   return apiFetch<{ booking: BookingDto }>(
     `/api/bookings/${encodeURIComponent(pnr.trim().toUpperCase())}`,
     { cache: "no-store" }
+  );
+}
+
+export async function fetchMyBookings(): Promise<
+  ApiResponse<{ bookings: BookingDto[] }>
+> {
+  return apiFetch<{ bookings: BookingDto[] }>("/api/bookings", {
+    method: "GET",
+    cache: "no-store",
+  });
+}
+
+export async function cancelBookingByPnr(
+  pnr: string,
+): Promise<ApiResponse<CancelBookingResponseDto>> {
+  return apiFetch<CancelBookingResponseDto>(
+    `/api/bookings/${encodeURIComponent(pnr.trim().toUpperCase())}/cancel`,
+    {
+      method: "POST",
+    },
   );
 }
 

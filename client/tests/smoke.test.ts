@@ -28,6 +28,11 @@ import {
 } from "../src/lib/seatSelection";
 import { trimToastQueue, type ToastItem } from "../src/components/ToastProvider";
 import { formatHoldCountdown } from "../src/lib/bookingApi";
+import {
+  categorizeBooking,
+  filterBookingsByTab,
+  getBookingRefundPreview,
+} from "../src/lib/bookingsHelpers";
 import { CheckoutPassengersSchema } from "../src/types/booking";
 import {
   TrainSearchQuerySchema,
@@ -311,5 +316,51 @@ describe("client domain helpers and validation", () => {
       expired: true,
       label: "00:00",
     });
+  });
+
+  it("classifies bookings and computes cancellation refund tier previews accurately", () => {
+    const now = Date.UTC(2026, 11, 20, 6, 0, 0);
+    const future72h = new Date(now + 72 * 3600 * 1000).toISOString();
+    const future30h = new Date(now + 30 * 3600 * 1000).toISOString();
+    const future6h = new Date(now + 6 * 3600 * 1000).toISOString();
+    const future90m = new Date(now + 90 * 60 * 1000).toISOString();
+    const past2h = new Date(now - 2 * 3600 * 1000).toISOString();
+
+    expect(categorizeBooking({ status: "CONFIRMED", boardingDepartureAt: future72h }, now)).toBe("UPCOMING");
+    expect(categorizeBooking({ status: "CONFIRMED", boardingDepartureAt: past2h }, now)).toBe("PAST");
+    expect(categorizeBooking({ status: "CANCELLED_BY_USER", boardingDepartureAt: future72h }, now)).toBe("CANCELLED");
+
+    expect(getBookingRefundPreview({ boardingDepartureAt: future72h, totalAmountBDT: 1000 }, now)).toMatchObject({
+      eligible: true,
+      refundPercentage: 90,
+      refundAmountBDT: 900,
+      cancellationFeeBDT: 100,
+    });
+    expect(getBookingRefundPreview({ boardingDepartureAt: future30h, totalAmountBDT: 1000 }, now)).toMatchObject({
+      eligible: true,
+      refundPercentage: 75,
+      refundAmountBDT: 750,
+    });
+    expect(getBookingRefundPreview({ boardingDepartureAt: future6h, totalAmountBDT: 1000 }, now)).toMatchObject({
+      eligible: true,
+      refundPercentage: 50,
+      refundAmountBDT: 500,
+    });
+    expect(getBookingRefundPreview({ boardingDepartureAt: future90m, totalAmountBDT: 1000 }, now)).toMatchObject({
+      eligible: false,
+      refundPercentage: 0,
+      refundAmountBDT: 0,
+    });
+
+    const filtered = filterBookingsByTab(
+      [
+        { pnr: "A", status: "CONFIRMED" as const, boardingDepartureAt: future72h },
+        { pnr: "B", status: "CONFIRMED" as const, boardingDepartureAt: past2h },
+        { pnr: "C", status: "CANCELLED_BY_USER" as const, boardingDepartureAt: future72h },
+      ],
+      "UPCOMING",
+      now,
+    );
+    expect(filtered.map((b) => b.pnr)).toEqual(["A"]);
   });
 });

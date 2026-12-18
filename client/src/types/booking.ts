@@ -103,6 +103,7 @@ export interface BookingDto {
   status: BookingStatus;
   qrToken: string;
   createdAt: string;
+  cancelledAt?: string;
 }
 
 export interface PaymentDto {
@@ -121,6 +122,12 @@ export interface PaymentDto {
 export interface CheckoutResponseDto {
   booking: BookingDto;
   payment: PaymentDto;
+}
+
+export interface CancelBookingResponseDto {
+  booking: BookingDto;
+  refundAmountBDT: number;
+  refundPercentage: number;
 }
 
 export interface VerifiedBookingDto {

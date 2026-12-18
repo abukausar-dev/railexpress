@@ -114,6 +114,12 @@ export function Navbar() {
           ) : user ? (
             <>
               <Link
+                href="/bookings"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-500/40 hover:text-emerald-700 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:text-emerald-300"
+              >
+                My Bookings
+              </Link>
+              <Link
                 href="/profile"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-500/20 dark:border-emerald-400/30 dark:text-emerald-200"
               >
@@ -202,6 +208,13 @@ export function Navbar() {
             <div className="mt-2 flex flex-col gap-2 border-t border-slate-200 pt-3 dark:border-white/10">
               {user ? (
                 <>
+                  <Link
+                    href="/bookings"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 dark:border-white/15 dark:bg-white/5 dark:text-slate-200"
+                  >
+                    My Bookings
+                  </Link>
                   <Link
                     href="/profile"
                     onClick={() => setMobileOpen(false)}

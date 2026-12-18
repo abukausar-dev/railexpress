@@ -1,7 +1,7 @@
 # Project Status — RailExpress
 
-- **Current Phase:** Milestone **`M4` Nearly Complete** (`TSK-0401`–`TSK-0404` Done) → Ready for **`TSK-0501`** (`GET /api/bookings` & `2h` Tiered Cancellation) & **`TSK-0502`** (`/bookings` Dashboard)
-- **Last Git Commit (Baseline):** `66e8ffc` on `main` (followed by `TSK-0403` & `TSK-0404` Checkout, QR E-Ticket & `/verify-pnr`)
+- **Current Phase:** Milestone **`M4` Complete** (`TSK-0101`–`TSK-0502` Done) → Ready for Milestone **`M5`** (**`TSK-0601`** Admin Catalog & Trip Generator APIs)
+- **Last Git Commit (Baseline):** `8fe9577` on `main` (followed by `TSK-0501` & `TSK-0502` Passenger Bookings & Tiered Cancellation)
 - **Task Tracker:** See [TASK_BREAKDOWN.md](../engineering/TASK_BREAKDOWN.md) for full `TSK-*` status and dependency DAG.
 
 ## Completed Baseline
@@ -21,10 +21,12 @@
 - **`TSK-0401` & `TSK-0402` (`DONE`):** Implemented atomic 10-minute seat locking (`POST /api/holds`, `GET /api/holds/active`, `DELETE /api/holds/:holdId` in `holdService.ts` + `holds.ts` enforcing `emailVerified`, 1 hold/user, max 6 single-class seats, 30m cutoff, and parallel contention safety) plus `PaymentGateway` + `SimulatedPaymentGateway` (`server/tests/`: `7` files, `30` tests passed).
 - **`TSK-0403` (`DONE`):** Implemented `qrTicket.ts` (signed E-Ticket JWT), `POST /api/bookings/checkout` (MongoDB ACID transaction transitioning `LOCKED → BOOKED`, `idempotencyKey` replay, `402`/`504` hold-preserving payment retry, `audit_logs`), `GET /api/bookings/:pnr` (owner/admin RBAC), and `GET /api/bookings/verify` (rate-limited PII-masked public PNR + QR verify; `server/tests/`: `8` files, `32` tests passed).
 - **`TSK-0404` (`DONE`):** Installed `qrcode.react`, wired `POST /api/holds` + active hold resume/release in `CoachSelectorWorkspace.tsx`, built `/checkout` (live 10-min countdown, max-6 passenger form, simulated `SUCCESS`/`FAILED`/`TIMEOUT` outcome tester + payment toasts), `/bookings/[pnr]` (printable QR e-ticket), `/verify-pnr`, and live `Navbar` PNR Lookup link (`client/tests/smoke.test.ts`: `10` tests, `13/13` Next.js build routes).
+- **`TSK-0501` (`DONE`):** Implemented `GET /api/bookings` (user's bookings sorted newest first) and `POST /api/bookings/:pnr/cancel` (`bookingService.ts`, `routes/bookings.ts`: owner RBAC `403`, double-cancel guard `409`, `>= 2h` boarding departure cutoff, `90%/75%/50%` tiered refund via `simulatedPaymentGateway.refundPayment`, ACID transaction pulling `BOOKED` segments on `trips`, `payments` `REFUNDED`, and `audit_logs`; `server/tests/cancellation.test.ts`: `9` files, `34` tests passed).
+- **`TSK-0502` (`DONE`):** Added `fetchMyBookings` / `cancelBookingByPnr` (`client/src/lib/bookingApi.ts`), `bookingsHelpers.ts` (tab categorization + refund tier preview), `/bookings` dashboard + whole-PNR cancellation modal with toast feedback, updated `/bookings/[pnr]` cancelled badge/refund pill & `Navbar` My Bookings link (`client/tests/smoke.test.ts`: `11` tests, `14/14` Next.js build routes).
 
 ## Next Runnable Tasks
-1. **`TSK-0501` (`READY` — Recommended Next, `M4` Wrap-up):** Implement `GET /api/bookings` & `POST /api/bookings/:pnr/cancel` (`2h` tiered refund + atomic seat release).
-2. **`TSK-0502` (`BLOCKED` on `TSK-0501`):** Build `/bookings` My Bookings & Cancellation UI (`client/`).
+1. **`TSK-0601` (`READY` — Recommended Next, `M5`):** Implement `/api/admin/stations`, `/api/admin/trains` & `/api/admin/trips/generate` (`requireAdmin` RBAC, idempotent trip generation, `audit_logs`).
+2. **`TSK-0602` (`READY`, `M5`):** Implement `/api/admin/trips/:tripId/block-seats`, trip cancellation (`100%` refund), `/api/admin/analytics`, and `/api/admin/audit-logs`.
 
 ## Local Environment Status
 - `server/.env` and `client/.env.local` configured locally; MongoDB Atlas connected (`Stations=8, Trains=4, NewTrips=28, NewDemoUsers=2`) and verified on `http://localhost:3000` + `http://localhost:5000`. Google OAuth credentials (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`) intentionally deferred until later.

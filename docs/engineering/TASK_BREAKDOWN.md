@@ -284,7 +284,7 @@ flowchart LR
   - **Acceptance criteria:** Non-owner gets `403`; `< 2h` gets `400`; double-cancel gets `409`; successful cancel immediately frees the seat segments for re-booking in search.
   - **Testing requirements:** Supertest tests for owner RBAC, `< 2h` rejection, each refund tier, and seat re-availability after cancel.
   - **Priority:** `P0`
-  - **Status:** `READY` (`TSK-0403` complete)
+  - **Status:** `DONE` (`server/src/routes/bookings.ts`, `server/src/services/bookingService.ts`, `server/tests/cancellation.test.ts` — `9` files, `34` tests passed)
   - **Subtasks:**
     - `ST-0501-1` Implement `listUserBookings`, `getBookingByPnr`, and ACID `cancelBookingByUser`.
     - `ST-0501-2` Add `cancellation.test.ts` covering cutoffs, tiers, RBAC, and segment release.
@@ -299,7 +299,7 @@ flowchart LR
   - **Acceptance criteria:** Protected route redirects guests to `/login`; cancelling updates UI status and refund amount without reload; `< 2h` trips clearly show cancellation closed.
   - **Testing requirements:** `typecheck`, `lint`, `vitest`, `next build`.
   - **Priority:** `P1`
-  - **Status:** `BLOCKED` (waiting on `TSK-0404`, `TSK-0501`)
+  - **Status:** `DONE` (`client/src/app/bookings/page.tsx`, `client/src/lib/bookingsHelpers.ts`, `client/src/components/Navbar.tsx`, `client/tests/smoke.test.ts` — `11` tests, `14/14` routes built)
   - **Subtasks:**
     - `ST-0502-1` Build `/bookings` dashboard and cancellation confirmation modal.
 
@@ -389,6 +389,6 @@ flowchart LR
 ## Next Runnable Implementation Tasks
 
 > [!IMPORTANT]
-> **`TSK-0403` & `TSK-0404` are `DONE`.** Next to wrap up Milestone `M4` (`EP-05`):
-> - **`TSK-0501` (`READY` — Recommended Next):** Implement `GET /api/bookings`, `GET /api/bookings/:pnr`, and `POST /api/bookings/:pnr/cancel` (`2h` tiered refund + atomic seat release).
-> - **`TSK-0502` (Client — Blocked by `TSK-0501`):** Build `/bookings` My Bookings & Cancellation UI.
+> **Milestone `M4` (`EP-04` + `EP-05`) is `DONE`!** Next to start Milestone `M5` (`EP-06` + `EP-07`):
+> - **`TSK-0601` (`READY` — Recommended Next):** Implement `/api/admin/stations`, `/api/admin/trains` & `/api/admin/trips/generate` (`requireAdmin` RBAC, idempotent trip generation, immutable `audit_logs`).
+> - **`TSK-0602` (`READY`):** Implement `/api/admin/trips/:tripId/block-seats`, `/cancel` (`100%` refund), `/api/admin/analytics`, and `/api/admin/audit-logs`.

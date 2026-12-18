@@ -120,6 +120,12 @@ export default function BookingTicketPage() {
               </div>
 
               <div className="flex flex-wrap gap-2">
+                <Link
+                  href="/bookings"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-emerald-500/40 dark:border-white/15 dark:bg-white/5 dark:text-slate-200"
+                >
+                  ← My Bookings
+                </Link>
                 <button
                   type="button"
                   onClick={() => void handleCopy("PNR", booking.pnr)}
@@ -152,7 +158,11 @@ export default function BookingTicketPage() {
 
             {/* Boarding Pass Card */}
             <article className="surface-card overflow-hidden rounded-3xl print:border-slate-300 print:shadow-none">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 bg-emerald-600 px-6 py-5 text-white dark:border-white/10">
+              <div
+                className={`flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 px-6 py-5 text-white dark:border-white/10 ${
+                  booking.status === "CONFIRMED" ? "bg-emerald-600" : "bg-amber-600"
+                }`}
+              >
                 <div className="flex items-center gap-3">
                   <TrainFront className="h-6 w-6" />
                   <div>
@@ -241,6 +251,11 @@ export default function BookingTicketPage() {
                       <span className="font-mono text-lg font-bold text-emerald-600 tabular-nums dark:text-emerald-300">
                         {formatBDT(booking.totalAmountBDT)}
                       </span>
+                      {booking.refundAmountBDT > 0 && (
+                        <span className="ml-2 rounded-full bg-amber-500/15 px-2.5 py-0.5 font-mono text-xs font-bold text-amber-700 dark:text-amber-300">
+                          Refunded {formatBDT(booking.refundAmountBDT)}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
