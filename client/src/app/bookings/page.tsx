@@ -9,7 +9,10 @@ import {
   ArrowRight,
   CalendarClock,
   CheckCircle2,
+  Copy,
   Loader2,
+  RotateCcw,
+  Scissors,
   Search,
   Ticket,
   TrainFront,
@@ -17,18 +20,38 @@ import {
   XCircle,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
+import {
+  PartialCancelModal,
+  RescheduleModal,
+} from "@/components/bookings/BookingModifyModals";
+import {
+  ActiveHoldBanner,
+  NextDepartureCard,
+  PassengerSummaryStrip,
+} from "@/components/bookings/PassengerActionPanels";
+import { useLocale } from "@/components/LocaleProvider";
 import { Navbar } from "@/components/Navbar";
 import { useToast } from "@/components/ToastProvider";
-import { cancelBookingByPnr, fetchMyBookings } from "@/lib/bookingApi";
+import {
+  cancelBookingByPnr,
+  fetchActiveHold,
+  fetchMyBookings,
+  releaseSeatHold,
+} from "@/lib/bookingApi";
 import {
   categorizeBooking,
+  computePassengerDashboardStats,
   filterBookingsByTab,
   formatDhakaDateLabel,
   getBookingRefundPreview,
   type BookingFilterTab,
 } from "@/lib/bookingsHelpers";
-import { formatDhakaTime } from "@/lib/searchApi";
-import type { BookingDto } from "@/types/booking";
+import {
+  buildSearchPath,
+  formatDhakaTime,
+  getDhakaDatePlusDays,
+} from "@/lib/searchApi";
+import type { BookingDto, HoldDto } from "@/types/booking";
 import { formatBDT } from "@/types/railway";
 
 const FILTER_TABS: ReadonlyArray<{ id: BookingFilterTab; label: string }> = [
@@ -41,31 +64,49 @@ const FILTER_TABS: ReadonlyArray<{ id: BookingFilterTab; label: string }> = [
 export default function MyBookingsPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
+  const { t } = useLocale();
   const toast = useToast();
 
   const [bookings, setBookings] = useState<BookingDto[]>([]);
+  const [activeHold, setActiveHold] = useState<HoldDto | null>(null);
+  const [releasingHold, setReleasingHold] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<BookingFilterTab>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
   const [cancelTarget, setCancelTarget] = useState<BookingDto | null>(null);
+  const [partialCancelTarget, setPartialCancelTarget] =
+    useState<BookingDto | null>(null);
+  const [rescheduleTarget, setRescheduleTarget] = useState<BookingDto | null>(
+    null
+  );
   const [cancellingPnr, setCancellingPnr] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
-    const interval = window.setInterval(() => setNowMs(Date.now()), 30_000);
+    const tickMs = activeHold ? 1_000 : 30_000;
+    const interval = window.setInterval(() => setNowMs(Date.now()), tickMs);
     return () => window.clearInterval(interval);
-  }, []);
+  }, [activeHold]);
 
   const loadBookings = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetchMyBookings();
-      if (res.success) {
-        setBookings(res.data.bookings);
+      const [bookingsRes, holdRes] = await Promise.all([
+        fetchMyBookings(),
+        fetchActiveHold().catch(() => null),
+      ]);
+      if (bookingsRes.success) {
+        setBookings(bookingsRes.data.bookings);
         setNowMs(Date.now());
       } else {
-        setError(res.error.message);
+        setError(bookingsRes.error.message);
+      }
+      if (holdRes && holdRes.success) {
+        setActiveHold(holdRes.data.hold);
+      } else {
+        setActiveHold(null);
       }
     } catch {
       setError("Network error while loading your bookings.");
@@ -73,6 +114,27 @@ export default function MyBookingsPage() {
       setLoading(false);
     }
   }, []);
+
+  async function handleReleaseActiveHold() {
+    if (!activeHold) return;
+    setReleasingHold(true);
+    try {
+      const res = await releaseSeatHold(activeHold.holdId);
+      if (res.success) {
+        toast.info(
+          "Seat hold released",
+          `Seats ${activeHold.seatIds.join(", ")} are available again.`
+        );
+        setActiveHold(null);
+      } else {
+        toast.error("Release failed", res.error.message);
+      }
+    } catch {
+      toast.error("Network error", "Unable to release seat hold.");
+    } finally {
+      setReleasingHold(false);
+    }
+  }
 
   useEffect(() => {
     if (authLoading) return;
@@ -83,28 +145,45 @@ export default function MyBookingsPage() {
     void loadBookings();
   }, [authLoading, user, router, loadBookings]);
 
-  const counts = useMemo(() => {
-    let upcoming = 0;
-    let past = 0;
-    let cancelled = 0;
-    for (const b of bookings) {
-      const category = categorizeBooking(b, nowMs);
-      if (category === "UPCOMING") upcoming += 1;
-      else if (category === "PAST") past += 1;
-      else cancelled += 1;
-    }
-    return {
-      ALL: bookings.length,
-      UPCOMING: upcoming,
-      PAST: past,
-      CANCELLED: cancelled,
-    };
-  }, [bookings, nowMs]);
-
-  const visibleBookings = useMemo(
-    () => filterBookingsByTab(bookings, activeTab, nowMs),
-    [bookings, activeTab, nowMs],
+  const dashboardStats = useMemo(
+    () => computePassengerDashboardStats(bookings, nowMs),
+    [bookings, nowMs],
   );
+
+  const counts = useMemo(
+    () => ({
+      ALL: bookings.length,
+      UPCOMING: dashboardStats.upcomingCount,
+      PAST: dashboardStats.pastCount,
+      CANCELLED: dashboardStats.cancelledCount,
+    }),
+    [bookings.length, dashboardStats],
+  );
+
+  const visibleBookings = useMemo(() => {
+    const byTab = filterBookingsByTab(bookings, activeTab, nowMs);
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return byTab;
+    return byTab.filter(
+      (b) =>
+        b.pnr.toLowerCase().includes(q) ||
+        b.trainName.toLowerCase().includes(q) ||
+        b.trainNumber.toLowerCase().includes(q) ||
+        b.fromStationCode.toLowerCase().includes(q) ||
+        b.toStationCode.toLowerCase().includes(q) ||
+        b.fromStationName.toLowerCase().includes(q) ||
+        b.toStationName.toLowerCase().includes(q),
+    );
+  }, [bookings, activeTab, nowMs, searchQuery]);
+
+  async function handleCopyPnr(pnr: string) {
+    try {
+      await navigator.clipboard.writeText(pnr);
+      toast.info("PNR copied", `${pnr} copied to clipboard.`);
+    } catch {
+      toast.warning("Copy failed", `Copy manually: ${pnr}`);
+    }
+  }
 
   const refundPreview = useMemo(() => {
     if (!cancelTarget) return null;
@@ -153,10 +232,10 @@ export default function MyBookingsPage() {
               Passenger Dashboard
             </span>
             <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
-              My Bookings & E-Tickets
+              {t.bookings.title}
             </h1>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              Manage confirmed journeys, download tamper-proof QR tickets, or cancel for an instant tiered refund.
+              {t.bookings.subtitle}
             </p>
           </div>
 
@@ -165,32 +244,72 @@ export default function MyBookingsPage() {
             className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
           >
             <Search className="h-3.5 w-3.5" />
-            Book New Journey
+            {t.bookings.bookAnother}
           </Link>
         </div>
 
-        {/* Summary & Filter Tabs */}
-        <div className="mt-6 flex flex-wrap items-center gap-2">
-          {FILTER_TABS.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
-                  isActive
-                    ? "border-emerald-500/50 bg-emerald-500/12 text-emerald-700 shadow-xs dark:border-emerald-400/50 dark:text-emerald-300"
-                    : "border-slate-200 bg-white text-slate-600 hover:border-emerald-500/30 hover:text-slate-900 dark:border-white/10 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:text-white"
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span className="font-mono rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 tabular-nums dark:bg-white/10 dark:text-slate-200">
-                  {counts[tab.id]}
-                </span>
-              </button>
-            );
-          })}
+        {/* Active Hold Resume Banner */}
+        {activeHold && (
+          <ActiveHoldBanner
+            hold={activeHold}
+            nowMs={nowMs}
+            releasing={releasingHold}
+            onRelease={() => void handleReleaseActiveHold()}
+          />
+        )}
+
+        {/* Passenger Travel Summary KPI Strip */}
+        {!loading && !error && (
+          <PassengerSummaryStrip
+            stats={dashboardStats}
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+          />
+        )}
+
+        {/* Next Departure Spotlight Card */}
+        {!loading && !error && dashboardStats.nextDeparture && (
+          <NextDepartureCard
+            booking={dashboardStats.nextDeparture}
+            nowMs={nowMs}
+            onReschedule={(b) => setRescheduleTarget(b)}
+          />
+        )}
+
+        {/* Summary & Filter Tabs + Search */}
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {FILTER_TABS.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                    isActive
+                      ? "border-emerald-500/50 bg-emerald-500/12 text-emerald-700 shadow-xs dark:border-emerald-400/50 dark:text-emerald-300"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-emerald-500/30 hover:text-slate-900 dark:border-white/10 dark:bg-slate-900/60 dark:text-slate-300 dark:hover:text-white"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span className="font-mono rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 tabular-nums dark:bg-white/10 dark:text-slate-200">
+                    {counts[tab.id]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+            <Search className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5 text-slate-400" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search PNR, train, or station..."
+              className="rail-input w-full rounded-xl py-2 pr-3 pl-9 text-xs"
+            />
+          </div>
         </div>
 
         {/* Main Content */}
@@ -254,6 +373,15 @@ export default function MyBookingsPage() {
                         <span className="font-mono rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-900 dark:bg-white/10 dark:text-white">
                           {booking.pnr}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyPnr(booking.pnr)}
+                          title="Copy PNR"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-emerald-500/40 hover:text-emerald-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                        >
+                          <Copy className="h-3 w-3" />
+                          Copy
+                        </button>
                         {category === "CANCELLED" ? (
                           <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
                             <XCircle className="h-3 w-3" />
@@ -361,21 +489,56 @@ export default function MyBookingsPage() {
 
                     <div className="flex flex-wrap items-center gap-2">
                       {category === "UPCOMING" && (
-                        <button
-                          type="button"
-                          onClick={() => setCancelTarget(booking)}
-                          disabled={!preview.eligible}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-45 dark:border-rose-400/30 dark:text-rose-300"
+                        <>
+                          {booking.seatIds.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setPartialCancelTarget(booking)}
+                              disabled={!preview.eligible}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700 transition hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-45 dark:border-amber-400/30 dark:text-amber-300"
+                            >
+                              <Scissors className="h-3.5 w-3.5" />
+                              {t.bookings.partialCancel}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setRescheduleTarget(booking)}
+                            disabled={!preview.eligible}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-sky-500/35 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-700 transition hover:bg-sky-500/20 disabled:cursor-not-allowed disabled:opacity-45 dark:border-sky-400/30 dark:text-sky-300"
+                          >
+                            <CalendarClock className="h-3.5 w-3.5" />
+                            {t.bookings.reschedule}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setCancelTarget(booking)}
+                            disabled={!preview.eligible}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-45 dark:border-rose-400/30 dark:text-rose-300"
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            {t.bookings.cancelBooking}
+                          </button>
+                        </>
+                      )}
+                      {category !== "UPCOMING" && (
+                        <Link
+                          href={buildSearchPath({
+                            from: booking.fromStationCode,
+                            to: booking.toStationCode,
+                            date: getDhakaDatePlusDays(1),
+                          })}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-emerald-500/40 hover:text-emerald-700 dark:border-white/15 dark:bg-white/5 dark:text-slate-200"
                         >
-                          <XCircle className="h-3.5 w-3.5" />
-                          Cancel Ticket
-                        </button>
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          Rebook Corridor
+                        </Link>
                       )}
                       <Link
                         href={`/bookings/${encodeURIComponent(booking.pnr)}`}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
                       >
-                        View E-Ticket
+                        {t.bookings.viewTicket}
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
                     </div>
@@ -386,6 +549,33 @@ export default function MyBookingsPage() {
           </div>
         )}
       </main>
+
+      {/* Partial Seat Cancellation Modal */}
+      {partialCancelTarget && (
+        <PartialCancelModal
+          booking={partialCancelTarget}
+          nowMs={nowMs}
+          onClose={() => setPartialCancelTarget(null)}
+          onUpdated={(updated) =>
+            setBookings((prev) =>
+              prev.map((item) => (item.pnr === updated.pnr ? updated : item))
+            )
+          }
+        />
+      )}
+
+      {/* Reschedule Journey Modal */}
+      {rescheduleTarget && (
+        <RescheduleModal
+          booking={rescheduleTarget}
+          onClose={() => setRescheduleTarget(null)}
+          onUpdated={(updated) =>
+            setBookings((prev) =>
+              prev.map((item) => (item.pnr === updated.pnr ? updated : item))
+            )
+          }
+        />
+      )}
 
       {/* Whole-PNR Cancellation Confirmation Modal */}
       {cancelTarget && refundPreview && (

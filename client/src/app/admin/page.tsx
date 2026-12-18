@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity,
   Banknote,
@@ -15,7 +15,15 @@ import {
 import { useAuth } from "@/components/AuthProvider";
 import { Navbar } from "@/components/Navbar";
 import { AdminStationsPanel, AdminTrainsPanel } from "@/components/admin/AdminCatalogTabs";
-import { AdminAuditLogsPanel, AdminBookingsPanel } from "@/components/admin/AdminRecordsTabs";
+import {
+  AdminAttentionStrip,
+  AdminVisualAnalytics,
+} from "@/components/admin/AdminOverviewPanels";
+import {
+  AdminAuditLogsPanel,
+  AdminBookingsPanel,
+  AdminUsersPanel,
+} from "@/components/admin/AdminRecordsTabs";
 import { AdminTripsTab } from "@/components/admin/AdminTripsTab";
 import {
   fetchAdminAnalytics,
@@ -24,24 +32,31 @@ import {
   fetchAdminStations,
   fetchAdminTrains,
   fetchAdminTrips,
+  fetchAdminUsers,
 } from "@/lib/adminApi";
+import {
+  computeAdminAttentionItems,
+  computeTrainOccupancyBreakdown,
+} from "@/lib/adminHelpers";
 import type {
   AdminAnalyticsDto,
   AdminStationDto,
   AdminTrainDto,
   AdminTripSummaryDto,
+  AdminUserDto,
   AuditLogDto,
 } from "@/types/admin";
 import type { BookingDto } from "@/types/booking";
 import { formatBDT } from "@/types/railway";
 
-type AdminTabId = "TRIPS" | "STATIONS" | "TRAINS" | "BOOKINGS" | "AUDIT";
+type AdminTabId = "TRIPS" | "STATIONS" | "TRAINS" | "BOOKINGS" | "USERS" | "AUDIT";
 
 const ADMIN_TABS: ReadonlyArray<{ id: AdminTabId; label: string }> = [
   { id: "TRIPS", label: "Trips & Seat Ops" },
   { id: "STATIONS", label: "Stations" },
   { id: "TRAINS", label: "Trains" },
   { id: "BOOKINGS", label: "Platform Bookings" },
+  { id: "USERS", label: "Users & Roles" },
   { id: "AUDIT", label: "Audit Logs" },
 ];
 
@@ -56,18 +71,29 @@ export default function AdminDashboardPage() {
   const [trains, setTrains] = useState<AdminTrainDto[]>([]);
   const [trips, setTrips] = useState<AdminTripSummaryDto[]>([]);
   const [bookings, setBookings] = useState<BookingDto[]>([]);
+  const [users, setUsers] = useState<AdminUserDto[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogDto[]>([]);
+
+  const attentionItems = useMemo(
+    () => (analytics ? computeAdminAttentionItems(analytics, trips) : []),
+    [analytics, trips],
+  );
+  const occupancyRows = useMemo(
+    () => computeTrainOccupancyBreakdown(trips),
+    [trips],
+  );
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [aRes, sRes, tRes, trRes, bRes, lRes] = await Promise.all([
+      const [aRes, sRes, tRes, trRes, bRes, uRes, lRes] = await Promise.all([
         fetchAdminAnalytics(),
         fetchAdminStations(),
         fetchAdminTrains(),
         fetchAdminTrips({ limit: 50 }),
         fetchAdminBookings({ limit: 50 }),
+        fetchAdminUsers(),
         fetchAdminAuditLogs({ limit: 60 }),
       ]);
 
@@ -80,6 +106,7 @@ export default function AdminDashboardPage() {
       if (tRes.success) setTrains(tRes.data.trains);
       if (trRes.success) setTrips(trRes.data.trips);
       if (bRes.success) setBookings(bRes.data.bookings);
+      if (uRes.success) setUsers(uRes.data.users);
       if (lRes.success) setAuditLogs(lRes.data.logs);
     } catch {
       setError("Failed to load Admin operations console.");
@@ -153,10 +180,14 @@ export default function AdminDashboardPage() {
               </div>
             )}
 
-            {/* KPI Cards */}
+            {/* Clickable KPI Cards */}
             {analytics && (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="surface-card rounded-2xl p-4">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("BOOKINGS")}
+                  className="surface-card rounded-2xl p-4 text-left transition hover:border-emerald-500/45"
+                >
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
                     <span>Net Revenue</span>
                     <Banknote className="h-4 w-4 text-emerald-500" />
@@ -168,9 +199,13 @@ export default function AdminDashboardPage() {
                     Gross {formatBDT(analytics.grossRevenueBDT)} · Refunded{" "}
                     {formatBDT(analytics.totalRefundedBDT)}
                   </p>
-                </div>
+                </button>
 
-                <div className="surface-card rounded-2xl p-4">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("BOOKINGS")}
+                  className="surface-card rounded-2xl p-4 text-left transition hover:border-emerald-500/45"
+                >
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
                     <span>Confirmed PNRs</span>
                     <ReceiptText className="h-4 w-4 text-emerald-500" />
@@ -182,9 +217,13 @@ export default function AdminDashboardPage() {
                     User Cancel {analytics.bookingsByStatus.CANCELLED_BY_USER} · Admin Cancel{" "}
                     {analytics.bookingsByStatus.CANCELLED_BY_ADMIN}
                   </p>
-                </div>
+                </button>
 
-                <div className="surface-card rounded-2xl p-4">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("TRIPS")}
+                  className="surface-card rounded-2xl p-4 text-left transition hover:border-emerald-500/45"
+                >
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
                     <span>Scheduled Occupancy</span>
                     <Activity className="h-4 w-4 text-emerald-500" />
@@ -196,9 +235,13 @@ export default function AdminDashboardPage() {
                     {analytics.tripsByStatus.SCHEDULED} scheduled ·{" "}
                     {analytics.tripsByStatus.CANCELLED} cancelled trips
                   </p>
-                </div>
+                </button>
 
-                <div className="surface-card rounded-2xl p-4">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("TRAINS")}
+                  className="surface-card rounded-2xl p-4 text-left transition hover:border-emerald-500/45"
+                >
                   <div className="flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
                     <span>Catalog & Live Holds</span>
                     <TrainFront className="h-4 w-4 text-emerald-500" />
@@ -210,8 +253,25 @@ export default function AdminDashboardPage() {
                     <MapPin className="mr-1 inline h-3 w-3" />
                     {analytics.activeHoldsCount} active 10-min seat hold(s)
                   </p>
-                </div>
+                </button>
               </div>
+            )}
+
+            {/* Actionable Attention / Triage Strip */}
+            {analytics && (
+              <AdminAttentionStrip
+                items={attentionItems}
+                onNavigateTab={(tab) => setActiveTab(tab)}
+              />
+            )}
+
+            {/* Visual Analytics: Revenue Mix & Train Occupancy */}
+            {analytics && (
+              <AdminVisualAnalytics
+                analytics={analytics}
+                occupancyRows={occupancyRows}
+                onJumpToTrips={() => setActiveTab("TRIPS")}
+              />
             )}
 
             {/* Navigation Tabs */}
@@ -240,7 +300,16 @@ export default function AdminDashboardPage() {
             {activeTab === "TRAINS" && (
               <AdminTrainsPanel trains={trains} stations={stations} onRefresh={loadAll} />
             )}
-            {activeTab === "BOOKINGS" && <AdminBookingsPanel bookings={bookings} />}
+            {activeTab === "BOOKINGS" && (
+              <AdminBookingsPanel bookings={bookings} onRefresh={loadAll} />
+            )}
+            {activeTab === "USERS" && (
+              <AdminUsersPanel
+                users={users}
+                currentAdminId={user.id}
+                onRefresh={loadAll}
+              />
+            )}
             {activeTab === "AUDIT" && <AdminAuditLogsPanel logs={auditLogs} />}
           </div>
         )}

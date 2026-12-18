@@ -18,6 +18,8 @@ export const PaymentMethodHintSchema = z.enum([
   "SIMULATED_BKASH",
   "SIMULATED_NAGAD",
   "SIMULATED_CARD",
+  "SSLCOMMERZ",
+  "STRIPE",
 ]);
 export type PaymentMethodHint = z.infer<typeof PaymentMethodHintSchema>;
 
@@ -124,10 +126,50 @@ export interface CheckoutResponseDto {
   payment: PaymentDto;
 }
 
+export interface PaymentProvidersStatusDto {
+  simulatedEnabled: boolean;
+  sslcommerzEnabled: boolean;
+  sslcommerzMode: "SANDBOX" | "LIVE";
+  stripeEnabled: boolean;
+  stripeMode: "TEST" | "LIVE";
+}
+
+export interface SslCommerzInitResponseDto {
+  gatewayPageUrl: string;
+  tranId: string;
+  payment: PaymentDto;
+}
+
+export interface StripeInitResponseDto {
+  checkoutUrl: string;
+  sessionId: string;
+  payment: PaymentDto;
+}
+
+export interface StripeSessionStatusDto {
+  sessionId: string;
+  status: PaymentStatus;
+  pnr?: string;
+  failureReason?: string;
+}
+
 export interface CancelBookingResponseDto {
   booking: BookingDto;
   refundAmountBDT: number;
   refundPercentage: number;
+}
+
+export interface CancelSeatsResponseDto {
+  booking: BookingDto;
+  cancelledSeatIds: string[];
+  refundAmountBDT: number;
+  refundPercentage: number;
+}
+
+export interface RescheduleBookingResponseDto {
+  booking: BookingDto;
+  fareDifferenceBDT: number;
+  refundAmountBDT: number;
 }
 
 export interface VerifiedBookingDto {

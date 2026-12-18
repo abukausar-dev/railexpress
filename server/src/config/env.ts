@@ -26,6 +26,15 @@ const EnvSchema = z
       .string()
       .trim()
       .default("RailExpress <no-reply@railexpress.bd>"),
+    SERVER_PUBLIC_URL: z.string().url().optional(),
+    SSLCOMMERZ_STORE_ID: z.string().trim().min(1).optional(),
+    SSLCOMMERZ_STORE_PASSWD: z.string().trim().min(1).optional(),
+    SSLCOMMERZ_IS_LIVE: z
+      .enum(["true", "false"])
+      .optional()
+      .transform((val) => val === "true"),
+    STRIPE_SECRET_KEY: z.string().trim().min(1).optional(),
+    STRIPE_WEBHOOK_SECRET: z.string().trim().min(1).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production") {

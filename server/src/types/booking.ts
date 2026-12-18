@@ -51,6 +51,8 @@ export const PaymentMethodHintSchema = z.enum([
   "SIMULATED_BKASH",
   "SIMULATED_NAGAD",
   "SIMULATED_CARD",
+  "SSLCOMMERZ",
+  "STRIPE",
 ]);
 
 export type PaymentMethodHint = z.infer<typeof PaymentMethodHintSchema>;
@@ -96,6 +98,51 @@ export const CheckoutBodySchema = z.object({
 
 export type CheckoutBodyInput = z.infer<typeof CheckoutBodySchema>;
 
+export const SslCommerzInitBodySchema = z.object({
+  holdId: z.string().trim().min(1, "holdId is required"),
+  idempotencyKey: z
+    .string()
+    .trim()
+    .min(8, "idempotencyKey must be at least 8 characters")
+    .max(120),
+  passengers: z
+    .array(PassengerInputSchema)
+    .min(1, "At least 1 passenger is required")
+    .max(MAX_SEATS_PER_BOOKING),
+});
+
+export type SslCommerzInitBodyInput = z.infer<typeof SslCommerzInitBodySchema>;
+
+export const StripeInitBodySchema = SslCommerzInitBodySchema;
+export type StripeInitBodyInput = SslCommerzInitBodyInput;
+
+export interface PaymentProvidersStatusDto {
+  simulatedEnabled: boolean;
+  sslcommerzEnabled: boolean;
+  sslcommerzMode: "SANDBOX" | "LIVE";
+  stripeEnabled: boolean;
+  stripeMode: "TEST" | "LIVE";
+}
+
+export interface SslCommerzInitResponseDto {
+  gatewayPageUrl: string;
+  tranId: string;
+  payment: PaymentDto;
+}
+
+export interface StripeInitResponseDto {
+  checkoutUrl: string;
+  sessionId: string;
+  payment: PaymentDto;
+}
+
+export interface StripeSessionStatusDto {
+  sessionId: string;
+  status: PaymentStatus;
+  pnr?: string;
+  failureReason?: string;
+}
+
 export const VerifyBookingQuerySchema = z
   .object({
     pnr: z.string().trim().min(4).max(32).optional(),
@@ -110,6 +157,40 @@ export const VerifyBookingQuerySchema = z
   );
 
 export type VerifyBookingQueryInput = z.infer<typeof VerifyBookingQuerySchema>;
+
+export const CancelSeatsBodySchema = z
+  .object({
+    seatIds: z
+      .array(z.string().trim().min(1))
+      .min(1, "Select at least 1 seat to cancel")
+      .max(MAX_SEATS_PER_BOOKING),
+  })
+  .refine((val) => new Set(val.seatIds).size === val.seatIds.length, {
+    message: "Duplicate seatIds are not allowed",
+    path: ["seatIds"],
+  });
+
+export type CancelSeatsBodyInput = z.infer<typeof CancelSeatsBodySchema>;
+
+export const RescheduleBookingBodySchema = z
+  .object({
+    targetTripId: z.string().trim().min(1, "targetTripId is required"),
+    targetSeatIds: z
+      .array(z.string().trim().min(1))
+      .min(1, "Select at least 1 replacement seat")
+      .max(MAX_SEATS_PER_BOOKING),
+  })
+  .refine(
+    (val) => new Set(val.targetSeatIds).size === val.targetSeatIds.length,
+    {
+      message: "Duplicate targetSeatIds are not allowed",
+      path: ["targetSeatIds"],
+    }
+  );
+
+export type RescheduleBookingBodyInput = z.infer<
+  typeof RescheduleBookingBodySchema
+>;
 
 export interface BookingDto {
   id: string;
@@ -158,6 +239,19 @@ export interface CancelBookingResponseDto {
   booking: BookingDto;
   refundAmountBDT: number;
   refundPercentage: number;
+}
+
+export interface CancelSeatsResponseDto {
+  booking: BookingDto;
+  cancelledSeatIds: string[];
+  refundAmountBDT: number;
+  refundPercentage: number;
+}
+
+export interface RescheduleBookingResponseDto {
+  booking: BookingDto;
+  fareDifferenceBDT: number;
+  refundAmountBDT: number;
 }
 
 export interface VerifiedBookingDto {

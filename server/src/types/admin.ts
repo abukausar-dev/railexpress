@@ -248,6 +248,29 @@ export interface AuditLogDto {
   createdAt: string;
 }
 
+export const AdminCancelBookingSchema = z.object({
+  reason: z.string().trim().max(240).optional(),
+});
+
+export const AdminUpdateUserRoleSchema = z.object({
+  role: z.enum(["USER", "ADMIN"]),
+});
+
+export interface AdminCancelBookingResponseDto {
+  booking: BookingDto;
+  refundAmountBDT: number;
+}
+
+export interface AdminUserDto {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  role: UserRole;
+  emailVerified: boolean;
+  createdAt: string;
+}
+
 export type CreateStationInput = z.infer<typeof CreateStationSchema>;
 export type UpdateStationInput = z.infer<typeof UpdateStationSchema>;
 export type CreateTrainInput = z.infer<typeof CreateTrainSchema>;

@@ -13,13 +13,21 @@ import {
   listUserBookings,
   verifyPublicBooking,
 } from "../services/bookingService.js";
+import {
+  cancelBookingSeatsByUser,
+  rescheduleBookingByUser,
+} from "../services/bookingModificationService.js";
 import type { ApiSuccessResponse } from "../types/api.js";
 import {
+  CancelSeatsBodySchema,
   CheckoutBodySchema,
+  RescheduleBookingBodySchema,
   VerifyBookingQuerySchema,
   type BookingDto,
   type CancelBookingResponseDto,
+  type CancelSeatsResponseDto,
   type CheckoutResponseDto,
+  type RescheduleBookingResponseDto,
   type VerifiedBookingDto,
 } from "../types/booking.js";
 
@@ -142,6 +150,60 @@ bookingsRouter.post(
       db,
       req.params.pnr,
       req.auth!.userId,
+      { mongoClient }
+    );
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  }
+);
+
+bookingsRouter.post(
+  "/:pnr/cancel-seats",
+  cancelRateLimiter,
+  requireAuth,
+  requireVerifiedEmail,
+  async (
+    req: AuthenticatedRequest & { params: { pnr: string } },
+    res: Response<ApiSuccessResponse<CancelSeatsResponseDto>>
+  ) => {
+    const body = CancelSeatsBodySchema.parse(req.body);
+    const db = resolveRequestDb(req);
+    const mongoClient = resolveRequestMongoClient(req);
+    const result = await cancelBookingSeatsByUser(
+      db,
+      req.params.pnr,
+      req.auth!.userId,
+      body,
+      { mongoClient }
+    );
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  }
+);
+
+bookingsRouter.post(
+  "/:pnr/reschedule",
+  cancelRateLimiter,
+  requireAuth,
+  requireVerifiedEmail,
+  async (
+    req: AuthenticatedRequest & { params: { pnr: string } },
+    res: Response<ApiSuccessResponse<RescheduleBookingResponseDto>>
+  ) => {
+    const body = RescheduleBookingBodySchema.parse(req.body);
+    const db = resolveRequestDb(req);
+    const mongoClient = resolveRequestMongoClient(req);
+    const result = await rescheduleBookingByUser(
+      db,
+      req.params.pnr,
+      req.auth!.userId,
+      body,
       { mongoClient }
     );
 

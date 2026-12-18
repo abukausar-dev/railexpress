@@ -16,6 +16,9 @@ import type {
   BookingDoc,
   BookingPassenger,
   PaymentDoc,
+  SeatHoldDoc,
+  TrainStop,
+  TripDoc,
   UserRole,
 } from "../types/db.js";
 import {
@@ -26,6 +29,8 @@ import {
 import { signQrTicketToken, verifyQrTicketToken } from "../utils/qrTicket.js";
 import type { PaymentGateway } from "./payment/PaymentGateway.js";
 import { simulatedPaymentGateway } from "./payment/SimulatedPaymentGateway.js";
+import { createSslCommerzGatewayFromEnv } from "./payment/SslCommerzGateway.js";
+import { createStripeGatewayFromEnv } from "./payment/StripeGateway.js";
 
 function parseObjectId(raw: string, fieldName: string): ObjectId {
   if (!ObjectId.isValid(raw)) {
@@ -78,7 +83,7 @@ export async function formatBookingDto(doc: BookingDoc): Promise<BookingDto> {
   };
 }
 
-function formatPaymentDto(doc: PaymentDoc): PaymentDto {
+export function formatPaymentDto(doc: PaymentDoc): PaymentDto {
   return {
     id: doc._id ? doc._id.toHexString() : doc.providerTxnId,
     idempotencyKey: doc.idempotencyKey,
@@ -135,6 +140,279 @@ function assertPassengersMatchHoldSeats(
     email: p.email.toLowerCase(),
     ...(p.nidOrPassport ? { nidOrPassport: p.nidOrPassport } : {}),
   }));
+}
+
+export interface ValidatedCheckoutContext {
+  hold: SeatHoldDoc;
+  trip: TripDoc;
+  fromStop: TrainStop;
+  toStop: TrainStop;
+  boardingDepartureAt: Date;
+  alightingArrivalAt: Date;
+  passengers: BookingPassenger[];
+  totalAmountBDT: number;
+}
+
+/**
+ * Validates hold ownership/expiry, passenger-seat match, trip state, 30m cutoff and
+ * maintenance blocks. Shared by simulated and hosted (SSLCommerz) checkout flows.
+ */
+export async function validateHoldForCheckout(
+  db: Db,
+  userId: ObjectId,
+  holdId: string,
+  passengerInputs: CheckoutBodyInput["passengers"],
+  now: Date
+): Promise<ValidatedCheckoutContext> {
+  const cols = getCollections(db);
+  const hold = await cols.seatHolds.findOne({ holdId });
+  if (!hold) {
+    throw new AppError(
+      409,
+      "HOLD_EXPIRED",
+      "Seat hold was not found or has already expired."
+    );
+  }
+
+  if (!hold.userId.equals(userId)) {
+    throw new AppError(
+      403,
+      "FORBIDDEN",
+      "You are not authorized to check out this seat hold."
+    );
+  }
+
+  if (hold.expiresAt.getTime() <= now.getTime()) {
+    await releaseExpiredHold(db, hold, now);
+    throw new AppError(
+      409,
+      "HOLD_EXPIRED",
+      "Seat hold has expired. Please select your seats again."
+    );
+  }
+
+  const passengers = assertPassengersMatchHoldSeats(passengerInputs, hold.seatIds);
+
+  const trip = await cols.trips.findOne({
+    _id: hold.tripId,
+    status: "SCHEDULED",
+  });
+  if (!trip) {
+    throw new AppError(404, "NOT_FOUND", "Scheduled trip not found.");
+  }
+
+  const fromStop = trip.stops.find((s) => s.stopIndex === hold.fromStopIndex);
+  const toStop = trip.stops.find((s) => s.stopIndex === hold.toStopIndex);
+  if (!fromStop || !toStop) {
+    throw new AppError(400, "VALIDATION_ERROR", "Trip stop metadata invalid.");
+  }
+
+  const boardingDepartureAt = getStopTimestamp(
+    trip.departureAt,
+    fromStop.departureOffsetMin
+  );
+  const alightingArrivalAt = getStopTimestamp(
+    trip.departureAt,
+    toStop.arrivalOffsetMin
+  );
+  if (!isBookingOpenForBoardingStop(boardingDepartureAt, now)) {
+    throw new AppError(
+      400,
+      "BOOKING_CUTOFF_PASSED",
+      "Online booking closed 30 minutes before boarding stop departure."
+    );
+  }
+
+  for (const seatId of hold.seatIds) {
+    const seat = trip.seats.find((s) => s.seatId === seatId);
+    if (!seat || seat.blocked) {
+      throw new AppError(
+        409,
+        "SEAT_CONFLICT",
+        `Seat ${seatId} is currently blocked or unavailable.`
+      );
+    }
+  }
+
+  // Recompute total server-side strictly from authoritative hold fare
+  const totalAmountBDT = hold.unitFareBDT * hold.seatIds.length;
+
+  return {
+    hold,
+    trip,
+    fromStop,
+    toStop,
+    boardingDepartureAt,
+    alightingArrivalAt,
+    passengers,
+    totalAmountBDT,
+  };
+}
+
+export async function releaseExpiredHold(
+  db: Db,
+  hold: SeatHoldDoc,
+  now: Date
+): Promise<void> {
+  const cols = getCollections(db);
+  await cols.seatHolds.deleteOne({ holdId: hold.holdId });
+  await cols.trips.updateOne(
+    { _id: hold.tripId },
+    {
+      $pull: { "seats.$[].reservations": { holdId: hold.holdId } },
+      $set: { updatedAt: now },
+    }
+  );
+}
+
+/**
+ * ACID settlement: LOCKED -> BOOKED segments, CONFIRMED booking, PAID payment,
+ * hold deletion and audit log. When `existingPaymentId` is provided (hosted gateways),
+ * the PENDING payment is atomically transitioned to PAID first so replays abort.
+ */
+export async function settleHoldIntoBooking(
+  db: Db,
+  ctx: ValidatedCheckoutContext,
+  options: {
+    userId: ObjectId;
+    paymentDoc: PaymentDoc;
+    now: Date;
+    existingPaymentId?: ObjectId;
+    mongoClient?: MongoClient;
+  }
+): Promise<{ bookingDoc: BookingDoc; paymentDoc: PaymentDoc }> {
+  const cols = getCollections(db);
+  const { hold, trip, fromStop, toStop, passengers, totalAmountBDT } = ctx;
+  const { userId, now } = options;
+  const bookingId = new ObjectId();
+  const pnr = generatePnr(trip.journeyDate);
+
+  const bookingDoc: BookingDoc = {
+    _id: bookingId,
+    pnr,
+    userId,
+    tripId: hold.tripId,
+    trainId: trip.trainId,
+    trainNumber: trip.trainNumber,
+    trainName: trip.trainName,
+    fromStopIndex: hold.fromStopIndex,
+    toStopIndex: hold.toStopIndex,
+    fromStationCode: fromStop.stationCode,
+    fromStationName: fromStop.stationName,
+    toStationCode: toStop.stationCode,
+    toStationName: toStop.stationName,
+    boardingDepartureAt: ctx.boardingDepartureAt,
+    alightingArrivalAt: ctx.alightingArrivalAt,
+    seatIds: [...hold.seatIds],
+    passengers,
+    totalAmountBDT,
+    refundAmountBDT: 0,
+    status: "CONFIRMED",
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  const paymentDoc: PaymentDoc = {
+    ...options.paymentDoc,
+    bookingId,
+    status: "PAID",
+    updatedAt: now,
+  };
+
+  const auditDoc: AuditLogDoc = {
+    actorId: userId,
+    actorRole: "USER",
+    action: "BOOKING_CONFIRMED",
+    resourceType: "BOOKING",
+    resourceId: pnr,
+    metadata: {
+      holdId: hold.holdId,
+      seatIds: hold.seatIds,
+      totalAmountBDT,
+      provider: paymentDoc.provider,
+      providerTxnId: paymentDoc.providerTxnId,
+    },
+    createdAt: now,
+  };
+
+  const applySettlement = async (session?: ClientSession) => {
+    const opt = session ? { session } : {};
+
+    if (options.existingPaymentId) {
+      const claimed = await cols.payments.findOneAndUpdate(
+        { _id: options.existingPaymentId, status: "PENDING" },
+        {
+          $set: {
+            status: "PAID",
+            bookingId,
+            providerTxnId: paymentDoc.providerTxnId,
+            ...(paymentDoc.valId ? { valId: paymentDoc.valId } : {}),
+            ...(paymentDoc.bankTranId ? { bankTranId: paymentDoc.bankTranId } : {}),
+            ...(paymentDoc.stripeSessionId
+              ? { stripeSessionId: paymentDoc.stripeSessionId }
+              : {}),
+            ...(paymentDoc.stripePaymentIntentId
+              ? { stripePaymentIntentId: paymentDoc.stripePaymentIntentId }
+              : {}),
+            updatedAt: now,
+          },
+          $unset: { pendingCheckout: "" },
+        },
+        { ...opt, returnDocument: "after" }
+      );
+      if (!claimed) {
+        throw new AppError(
+          409,
+          "PAYMENT_ALREADY_FINALIZED",
+          "This payment has already been processed."
+        );
+      }
+    }
+
+    await cols.trips.updateOne(
+      { _id: hold.tripId },
+      {
+        $set: {
+          "seats.$[seat].reservations.$[res].status": "BOOKED",
+          "seats.$[seat].reservations.$[res].bookingId": bookingId,
+          updatedAt: now,
+        },
+        $unset: {
+          "seats.$[seat].reservations.$[res].holdId": "",
+          "seats.$[seat].reservations.$[res].expiresAt": "",
+        },
+      },
+      {
+        arrayFilters: [
+          { "seat.seatId": { $in: hold.seatIds } },
+          { "res.holdId": hold.holdId, "res.status": "LOCKED" },
+        ],
+        ...opt,
+      }
+    );
+
+    await cols.bookings.insertOne(bookingDoc, opt);
+    if (!options.existingPaymentId) {
+      await cols.payments.insertOne(paymentDoc, opt);
+    }
+    await cols.seatHolds.deleteOne({ holdId: hold.holdId }, opt);
+    await cols.auditLogs.insertOne(auditDoc, opt);
+  };
+
+  if (options.mongoClient) {
+    const session = options.mongoClient.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await applySettlement(session);
+      });
+    } finally {
+      await session.endSession();
+    }
+  } else {
+    await applySettlement();
+  }
+
+  return { bookingDoc, paymentDoc };
 }
 
 export async function checkoutBooking(
@@ -195,89 +473,15 @@ export async function checkoutBooking(
     }
   }
 
-  // 2. Validate active seat hold & ownership
-  const hold = await cols.seatHolds.findOne({ holdId: input.holdId });
-  if (!hold) {
-    throw new AppError(
-      409,
-      "HOLD_EXPIRED",
-      "Seat hold was not found or has already expired."
-    );
-  }
-
-  if (!hold.userId.equals(userId)) {
-    throw new AppError(
-      403,
-      "FORBIDDEN",
-      "You are not authorized to check out this seat hold."
-    );
-  }
-
-  if (hold.expiresAt.getTime() <= now.getTime()) {
-    await cols.seatHolds.deleteOne({ holdId: hold.holdId });
-    await cols.trips.updateOne(
-      { _id: hold.tripId },
-      {
-        $pull: { "seats.$[].reservations": { holdId: hold.holdId } },
-        $set: { updatedAt: now },
-      }
-    );
-    throw new AppError(
-      409,
-      "HOLD_EXPIRED",
-      "Seat hold has expired. Please select your seats again."
-    );
-  }
-
-  // 3. Validate passengers & trip state
-  const passengers = assertPassengersMatchHoldSeats(
+  // 2-3. Validate hold ownership/expiry, passengers, trip state, cutoff & blocked seats
+  const ctx = await validateHoldForCheckout(
+    db,
+    userId,
+    input.holdId,
     input.passengers,
-    hold.seatIds
+    now
   );
-
-  const trip = await cols.trips.findOne({
-    _id: hold.tripId,
-    status: "SCHEDULED",
-  });
-  if (!trip) {
-    throw new AppError(404, "NOT_FOUND", "Scheduled trip not found.");
-  }
-
-  const fromStop = trip.stops.find((s) => s.stopIndex === hold.fromStopIndex);
-  const toStop = trip.stops.find((s) => s.stopIndex === hold.toStopIndex);
-  if (!fromStop || !toStop) {
-    throw new AppError(400, "VALIDATION_ERROR", "Trip stop metadata invalid.");
-  }
-
-  const boardingDepartureAt = getStopTimestamp(
-    trip.departureAt,
-    fromStop.departureOffsetMin
-  );
-  const alightingArrivalAt = getStopTimestamp(
-    trip.departureAt,
-    toStop.arrivalOffsetMin
-  );
-  if (!isBookingOpenForBoardingStop(boardingDepartureAt, now)) {
-    throw new AppError(
-      400,
-      "BOOKING_CUTOFF_PASSED",
-      "Online booking closed 30 minutes before boarding stop departure."
-    );
-  }
-
-  for (const seatId of hold.seatIds) {
-    const seat = trip.seats.find((s) => s.seatId === seatId);
-    if (!seat || seat.blocked) {
-      throw new AppError(
-        409,
-        "SEAT_CONFLICT",
-        `Seat ${seatId} is currently blocked or unavailable.`
-      );
-    }
-  }
-
-  // Recompute total server-side strictly from authoritative hold fare
-  const totalAmountBDT = hold.unitFareBDT * hold.seatIds.length;
+  const { hold, totalAmountBDT } = ctx;
 
   // 4. Execute payment via PaymentGateway abstraction
   const payResult = await gateway.initiatePayment({
@@ -317,39 +521,11 @@ export async function checkoutBooking(
   }
 
   // 5. Commit ACID booking confirmation (LOCKED -> BOOKED, booking + payment + hold delete + audit)
-  const bookingId = new ObjectId();
-  const pnr = generatePnr(trip.journeyDate);
-
-  const bookingDoc: BookingDoc = {
-    _id: bookingId,
-    pnr,
-    userId,
-    tripId: hold.tripId,
-    trainId: trip.trainId,
-    trainNumber: trip.trainNumber,
-    trainName: trip.trainName,
-    fromStopIndex: hold.fromStopIndex,
-    toStopIndex: hold.toStopIndex,
-    fromStationCode: fromStop.stationCode,
-    fromStationName: fromStop.stationName,
-    toStationCode: toStop.stationCode,
-    toStationName: toStop.stationName,
-    boardingDepartureAt,
-    alightingArrivalAt,
-    seatIds: [...hold.seatIds],
-    passengers,
-    totalAmountBDT,
-    refundAmountBDT: 0,
-    status: "CONFIRMED",
-    createdAt: now,
-    updatedAt: now,
-  };
-
   const paymentDoc: PaymentDoc = {
     _id: new ObjectId(),
     idempotencyKey: input.idempotencyKey,
     holdId: hold.holdId,
-    bookingId,
+    bookingId: null,
     userId,
     provider: payResult.provider,
     providerTxnId: payResult.providerTxnId,
@@ -361,67 +537,20 @@ export async function checkoutBooking(
     updatedAt: now,
   };
 
-  const auditDoc: AuditLogDoc = {
-    actorId: userId,
-    actorRole: "USER",
-    action: "BOOKING_CONFIRMED",
-    resourceType: "BOOKING",
-    resourceId: pnr,
-    metadata: {
-      holdId: hold.holdId,
-      seatIds: hold.seatIds,
-      totalAmountBDT,
-      providerTxnId: payResult.providerTxnId,
-    },
-    createdAt: now,
-  };
-
-  const applySettlement = async (session?: ClientSession) => {
-    const opt = session ? { session } : {};
-    await cols.trips.updateOne(
-      { _id: hold.tripId },
-      {
-        $set: {
-          "seats.$[seat].reservations.$[res].status": "BOOKED",
-          "seats.$[seat].reservations.$[res].bookingId": bookingId,
-          updatedAt: now,
-        },
-        $unset: {
-          "seats.$[seat].reservations.$[res].holdId": "",
-          "seats.$[seat].reservations.$[res].expiresAt": "",
-        },
-      },
-      {
-        arrayFilters: [
-          { "seat.seatId": { $in: hold.seatIds } },
-          { "res.holdId": hold.holdId, "res.status": "LOCKED" },
-        ],
-        ...opt,
-      }
-    );
-
-    await cols.bookings.insertOne(bookingDoc, opt);
-    await cols.payments.insertOne(paymentDoc, opt);
-    await cols.seatHolds.deleteOne({ holdId: hold.holdId }, opt);
-    await cols.auditLogs.insertOne(auditDoc, opt);
-  };
-
-  if (options.mongoClient) {
-    const session = options.mongoClient.startSession();
-    try {
-      await session.withTransaction(async () => {
-        await applySettlement(session);
-      });
-    } finally {
-      await session.endSession();
+  const { bookingDoc, paymentDoc: settledPayment } = await settleHoldIntoBooking(
+    db,
+    ctx,
+    {
+      userId,
+      paymentDoc,
+      now,
+      ...(options.mongoClient ? { mongoClient: options.mongoClient } : {}),
     }
-  } else {
-    await applySettlement();
-  }
+  );
 
   return {
     booking: await formatBookingDto(bookingDoc),
-    payment: formatPaymentDto(paymentDoc),
+    payment: formatPaymentDto(settledPayment),
   };
 }
 
@@ -531,7 +660,6 @@ export async function cancelBookingByUser(
   } = {}
 ): Promise<CancelBookingResponseDto> {
   const now = options.now ?? new Date();
-  const gateway = options.gateway ?? simulatedPaymentGateway;
   const userId = parseObjectId(userIdRaw, "userId");
   const cols = getCollections(db);
   const pnr = pnrRaw.trim().toUpperCase();
@@ -577,8 +705,19 @@ export async function cancelBookingByUser(
   });
 
   if (paidPayment) {
-    await gateway.refundPayment({
+    const refundGateway: PaymentGateway =
+      options.gateway ??
+      (paidPayment.provider === "SSLCOMMERZ"
+        ? createSslCommerzGatewayFromEnv() ?? simulatedPaymentGateway
+        : paidPayment.provider === "STRIPE"
+          ? createStripeGatewayFromEnv() ?? simulatedPaymentGateway
+          : simulatedPaymentGateway);
+    await refundGateway.refundPayment({
       providerTxnId: paidPayment.providerTxnId,
+      ...(paidPayment.bankTranId ? { bankTranId: paidPayment.bankTranId } : {}),
+      ...(paidPayment.stripePaymentIntentId
+        ? { stripePaymentIntentId: paidPayment.stripePaymentIntentId }
+        : {}),
       refundAmountBDT: refund.refundAmountBDT,
       reason: `User cancellation (${refund.refundPercentage}% tier)`,
     });

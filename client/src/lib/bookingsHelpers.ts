@@ -65,3 +65,78 @@ export function formatDhakaDateLabel(isoTimestamp: string): string {
     year: "numeric",
   }).format(parsed);
 }
+
+export interface PassengerDashboardStats<T> {
+  upcomingCount: number;
+  pastCount: number;
+  cancelledCount: number;
+  totalSpentBDT: number;
+  totalRefundedBDT: number;
+  nextDeparture: T | null;
+}
+
+export function computePassengerDashboardStats<
+  T extends Pick<
+    BookingDto,
+    "status" | "boardingDepartureAt" | "totalAmountBDT" | "refundAmountBDT"
+  >,
+>(bookings: readonly T[], nowMs: number = Date.now()): PassengerDashboardStats<T> {
+  let upcomingCount = 0;
+  let pastCount = 0;
+  let cancelledCount = 0;
+  let totalSpentBDT = 0;
+  let totalRefundedBDT = 0;
+  let nextDeparture: T | null = null;
+  let earliestMs = Number.POSITIVE_INFINITY;
+
+  for (const b of bookings) {
+    const category = categorizeBooking(b, nowMs);
+    totalRefundedBDT += b.refundAmountBDT ?? 0;
+
+    if (category === "UPCOMING") {
+      upcomingCount += 1;
+      totalSpentBDT += b.totalAmountBDT;
+      const depMs = Date.parse(b.boardingDepartureAt);
+      if (!Number.isNaN(depMs) && depMs < earliestMs) {
+        earliestMs = depMs;
+        nextDeparture = b;
+      }
+    } else if (category === "PAST") {
+      pastCount += 1;
+      totalSpentBDT += b.totalAmountBDT;
+    } else {
+      cancelledCount += 1;
+    }
+  }
+
+  return {
+    upcomingCount,
+    pastCount,
+    cancelledCount,
+    totalSpentBDT,
+    totalRefundedBDT,
+    nextDeparture,
+  };
+}
+
+export function formatTimeUntilDeparture(
+  isoTimestamp: string,
+  nowMs: number = Date.now(),
+): string {
+  const depMs = Date.parse(isoTimestamp);
+  if (Number.isNaN(depMs) || depMs <= nowMs) {
+    return "Departed";
+  }
+  const totalMinutes = Math.floor((depMs - nowMs) / 60_000);
+  const days = Math.floor(totalMinutes / (24 * 60));
+  const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
+  const minutes = totalMinutes % 60;
+
+  if (days > 0) {
+    return `${days}d ${hours}h`;
+  }
+  if (hours > 0) {
+    return `${hours}h ${minutes}m`;
+  }
+  return `${Math.max(1, minutes)}m`;
+}

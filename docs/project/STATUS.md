@@ -1,7 +1,7 @@
 # Project Status — RailExpress
 
-- **Current Phase:** **MVP Complete & QA-Verified (`M1`–`M5`, `TSK-0101`–`TSK-0701` Done)** → Ready for Post-MVP `M6` (`TSK-0801`–`TSK-0803`) & Google OAuth credentials
-- **Last Git Commit (Baseline):** `f3ce604` on `main` (followed by MVP Closeout QA Audit & Docs Sync)
+- **Current Phase:** **All Planned Milestones Complete (`M1`–`M6`, `TSK-0101`–`TSK-0803` Done)** → Ready for optional live sandbox credentials & deployment
+- **Last Git Commit (Baseline):** `c460ae5` on `main` (followed by `M6` `TSK-0801`–`TSK-0803`: SSLCommerz, Stripe, Partial Cancel, Rescheduling & Bangla/English i18n)
 - **Task Tracker:** See [TASK_BREAKDOWN.md](../engineering/TASK_BREAKDOWN.md) for full `TSK-*` status and dependency DAG.
 
 ## Completed Baseline
@@ -26,10 +26,13 @@
 - **`TSK-0601` & `TSK-0602` (`DONE`):** Added shared `auditService.ts`, `objectId.ts`, `adminCatalogService.ts`, `adminOpsService.ts`, and `requireAuth` + `requireRole("ADMIN")` `/api/admin/*` router (`admin.ts`: stations/trains CRUD, idempotent trip generation, maintenance seat block/unblock, ACID trip cancellation with 100% refunds + hold clearing, platform bookings filter, analytics KPIs, and immutable `audit_logs`; verified in `server/tests/admin.test.ts`).
 - **`TSK-0603` (`DONE`):** Built role-guarded `/admin` operations console (`client/src/app/admin/page.tsx`, `components/admin/*`, `lib/adminApi.ts`, `types/admin.ts`) with KPIs, Trips/Seat Maintenance & Trip Cancel modal, Stations/Trains CRUD, Platform Bookings filter, Audit Logs table, Light/Dark themes, toasts, and `ADMIN` Navbar link (`client/tests/smoke.test.ts`: `11` tests, `15/15` Next.js build routes).
 - **`TSK-0701` (`DONE`):** Added `cancelRateLimiter` on `/api/bookings/:pnr/cancel`, `vitest.config.ts` (`15s` scrypt test budget), and dedicated parallel contention + idempotency + rate-limit suite in `server/tests/concurrency.test.ts` (`server/`: `11` test files, `38` tests passed).
+- **`TSK-0801` (`DONE`):** Extracted shared `validateHoldForCheckout` + `settleHoldIntoBooking` in `bookingService.ts`, implemented `SslCommerzGateway` (Sandbox/Live init, server-to-server Validator API, Refund API), `sslcommerzService.ts`, `GET /api/payments/providers`, `POST /api/payments/sslcommerz/init`, and `/api/webhooks/sslcommerz/{ipn,success,fail,cancel}` with idempotent ACID settlement & hold preservation on fail/cancel, wired gateway selector + redirect recovery into `/checkout`, and verified in `server/tests/sslcommerz.test.ts` (`server/`: `12` test files, `42` tests passed; `client/`: `11` tests, `15/15` Next.js build routes).
+- **`TSK-0802` (`DONE`):** Implemented zero-dependency `StripeGateway` (Checkout Sessions in `BDT`, raw-body HMAC-SHA256 `Stripe-Signature` verification with 5m replay window, Refunds API), `stripeService.ts`, `POST /api/payments/stripe/init`, `GET /api/payments/stripe/session/:sessionId`, and `POST /api/webhooks/stripe` with idempotent ACID settlement & hold preservation on expiry/failure, wired Stripe gateway option + post-redirect PNR resolution into `/checkout`, and verified in `server/tests/stripe.test.ts` (`server/`: `13` test files, `45` tests passed; `client/`: `11` tests, `15/15` Next.js build routes).
+- **`TSK-0803` (`DONE`):** Added `bookingModificationService.ts` + `POST /api/bookings/:pnr/cancel-seats` (prorated tiered partial seat cancellation) and `POST /api/bookings/:pnr/reschedule` (ACID date/train/seat swap with zero-overlap check and downgrade refund delta), added Bangla/English (`en`/`bn`) `LocaleProvider` + `Navbar` toggle + `BookingModifyModals` on `/bookings`, and verified in `server/tests/modification.test.ts` & `client/tests/smoke.test.ts`.
+- **Actionable Dashboards Polish (`DONE`):** Upgraded `/bookings` (live Active Hold Resume Banner, clickable Travel KPI Strip, Next Departure Spotlight Card, PNR/train search, Copy PNR, and Rebook Same Corridor) and `/admin` (clickable KPI drill-downs, Actionable Attention/Triage Strip, Revenue Retention & Train Occupancy charts, CSV Export for Bookings & Audit Logs, inline Train `ratePerKm`/Departure editor, `POST /api/admin/bookings/:pnr/cancel`, and `GET /api/admin/users` + `PATCH /api/admin/users/:id/role` Users & Roles tab; `server/`: `15` test files, `47` tests passed; `client/`: `14` tests, `15/15` Next.js build routes).
 
-## Next Runnable Tasks (Post-MVP / Optional)
-1. **Configure Google OAuth2 Credentials (`server/.env`):** Supply `GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET` when ready to enable Google sign-in.
-2. **`TSK-0801`..`TSK-0803` (`M6` Deferred):** Live **SSLCommerz** then **Stripe** gateways, partial seat cancellation, rescheduling, and Bangla/English localization.
+## Next Runnable Tasks (Optional Production / Sandbox Setup)
+1. **Configure Sandbox / OAuth Credentials (`server/.env`):** Supply `SSLCOMMERZ_STORE_ID`/`SSLCOMMERZ_STORE_PASSWD`, `STRIPE_SECRET_KEY`/`STRIPE_WEBHOOK_SECRET`, and/or `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` to test live third-party redirects.
 
 ## Local Environment Status
 - `server/.env` and `client/.env.local` configured locally; MongoDB Atlas connected (`Stations=8, Trains=4, NewTrips=28, NewDemoUsers=2`) and verified on `http://localhost:3000` + `http://localhost:5000`. Google OAuth credentials (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`) intentionally deferred until later.

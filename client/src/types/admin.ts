@@ -119,3 +119,18 @@ export interface AuditLogDto {
   metadata?: Record<string, unknown>;
   createdAt: string;
 }
+
+export interface AdminCancelBookingResponseDto {
+  booking: import("./booking").BookingDto;
+  refundAmountBDT: number;
+}
+
+export interface AdminUserDto {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  role: "USER" | "ADMIN";
+  emailVerified: boolean;
+  createdAt: string;
+}

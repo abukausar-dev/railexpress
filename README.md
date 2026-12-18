@@ -3,8 +3,8 @@
 A portfolio-grade, synthetic-data **3D multi-stop intercity railway ticket booking platform** for Bangladesh (`BDT` / `৳`).
 
 ## Architecture Overview
-- **`client/`** — Standalone Next.js 15 (App Router, React 19, TypeScript, Tailwind CSS v4, Three.js / React Three Fiber) frontend with Light/Dark dual themes, global toast feedback, interactive 3D cutaway coach + 2D seat-grid toggle, `/bookings`, `/verify-pnr`, and `/admin` operations console.
-- **`server/`** — Standalone Express 5 (TypeScript, native `mongodb` driver, Zod, Vitest + Supertest) modular monolith API backed by MongoDB Atlas (Replica Set) and Better Auth + JWT Hybrid authentication.
+- **`client/`** — Standalone Next.js 15 (App Router, React 19, TypeScript, Tailwind CSS v4, Three.js / React Three Fiber) frontend with Light/Dark dual themes, Bangla/English (`EN`/`বাং`) i18n switcher, Profile dropdown menu, global toast feedback, interactive 3D cutaway coach + 2D seat-grid toggle, multi-gateway checkout (`Simulated`, `SSLCommerz`, `Stripe`), actionable `/bookings` passenger dashboard (active hold banner, KPIs, partial cancel, date reschedule, rebook), `/verify-pnr`, and actionable `/admin` operations console (triage alerts, charts, CSV export, fare editor, user role management).
+- **`server/`** — Standalone Express 5 (TypeScript, native `mongodb` driver, Zod, Vitest + Supertest) modular monolith API backed by MongoDB Atlas (Replica Set), Better Auth + JWT Hybrid authentication, and `PaymentGateway` adapters (`Simulated`, `SSLCommerz` with IPN validation, `Stripe` with HMAC-SHA256 signed webhooks).
 - **`docs/`** — Product specifications, system/database/security architecture, ADRs, roadmap, and engineering standards.
 - **`.agents/skills/`** — On-demand procedural skills for feature implementation, code review, and bug investigation.
 
@@ -24,6 +24,11 @@ pnpm dev               # Express API on http://localhost:5000
 > **Seeded Demo Accounts (`pnpm seed`):**
 > - Passenger: `passenger@railexpress.bd` / `Passenger@12345`
 > - Operations Admin (`/admin`): `admin@railexpress.bd` / `Admin@12345`
+
+> **Optional Live Gateway & OAuth Credentials (`server/.env`):**
+> - Google OAuth2: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+> - SSLCommerz Sandbox/Live: `SSLCOMMERZ_STORE_ID`, `SSLCOMMERZ_STORE_PASSWD`, `SSLCOMMERZ_IS_LIVE`, `SERVER_PUBLIC_URL`
+> - Stripe Test/Live: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`
 
 ### 2. Frontend (`client/`)
 ```bash

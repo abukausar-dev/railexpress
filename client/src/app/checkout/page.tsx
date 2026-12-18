@@ -1,14 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   AlertCircle,
   ArrowLeft,
   CheckCircle2,
   Clock,
   CreditCard,
+  ExternalLink,
   Loader2,
   ShieldCheck,
   Trash2,
@@ -19,31 +28,46 @@ import { Navbar } from "@/components/Navbar";
 import { useToast } from "@/components/ToastProvider";
 import {
   fetchActiveHold,
+  fetchPaymentProviders,
+  fetchStripeSessionStatus,
   formatHoldCountdown,
   generateIdempotencyKey,
+  initiateSslCommerzCheckout,
+  initiateStripeCheckout,
   releaseSeatHold,
   submitBookingCheckout,
 } from "@/lib/bookingApi";
 import { formatDhakaTime } from "@/lib/searchApi";
 import {
   CheckoutPassengersSchema,
-  PaymentMethodHintSchema,
   SimulatedOutcomeSchema,
   type HoldDto,
   type PassengerInput,
   type PaymentMethodHint,
+  type PaymentProvidersStatusDto,
   type SimulatedOutcome,
 } from "@/types/booking";
 import { SEAT_CLASS_META, formatBDT } from "@/types/railway";
+
+type CheckoutGatewayMode = "SIMULATED" | "SSLCOMMERZ" | "STRIPE";
+
+const SIMULATED_METHODS: Exclude<PaymentMethodHint, "SSLCOMMERZ" | "STRIPE">[] = [
+  "SIMULATED_BKASH",
+  "SIMULATED_NAGAD",
+  "SIMULATED_CARD",
+];
 
 const METHOD_LABELS: Record<PaymentMethodHint, string> = {
   SIMULATED_BKASH: "bKash (Simulated)",
   SIMULATED_NAGAD: "Nagad (Simulated)",
   SIMULATED_CARD: "Debit / Credit Card (Simulated)",
+  SSLCOMMERZ: "SSLCommerz (bKash / Nagad / Cards)",
+  STRIPE: "Stripe (International Cards)",
 };
 
-export default function CheckoutPage() {
+function CheckoutPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user, loading: authLoading } = useAuth();
   const toast = useToast();
 
@@ -53,6 +77,14 @@ export default function CheckoutPage() {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const [passengers, setPassengers] = useState<PassengerInput[]>([]);
+  const [gatewayMode, setGatewayMode] = useState<CheckoutGatewayMode>("SIMULATED");
+  const [providers, setProviders] = useState<PaymentProvidersStatusDto>({
+    simulatedEnabled: true,
+    sslcommerzEnabled: false,
+    sslcommerzMode: "SANDBOX",
+    stripeEnabled: false,
+    stripeMode: "TEST",
+  });
   const [methodHint, setMethodHint] =
     useState<PaymentMethodHint>("SIMULATED_BKASH");
   const [simulatedOutcome, setSimulatedOutcome] =
@@ -61,6 +93,65 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [releasing, setReleasing] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const handledRedirectNotice = useRef(false);
+
+  useEffect(() => {
+    void fetchPaymentProviders()
+      .then((res) => {
+        if (res.success) {
+          setProviders(res.data);
+        }
+      })
+      .catch(() => {
+        // Keep simulated default if providers endpoint is temporarily unreachable
+      });
+  }, []);
+
+  useEffect(() => {
+    if (handledRedirectNotice.current) return;
+    const paymentStatus = searchParams.get("payment");
+    const stripeSessionId = searchParams.get("session_id");
+
+    if (paymentStatus === "stripe_success" && stripeSessionId && user) {
+      handledRedirectNotice.current = true;
+      void fetchStripeSessionStatus(stripeSessionId).then((res) => {
+        if (res.success && res.data.status === "PAID" && res.data.pnr) {
+          toast.success(
+            `Ticket Confirmed (${res.data.pnr})!`,
+            "Stripe payment verified via webhook."
+          );
+          router.replace(`/bookings/${encodeURIComponent(res.data.pnr)}`);
+        } else {
+          toast.info(
+            "Confirming Stripe payment...",
+            "Your payment succeeded; ticket will appear in My Bookings as soon as the Stripe webhook finalizes."
+          );
+        }
+      });
+      return;
+    }
+
+    if (
+      paymentStatus === "failed" ||
+      paymentStatus === "cancelled" ||
+      paymentStatus === "stripe_cancelled"
+    ) {
+      handledRedirectNotice.current = true;
+      const reason = searchParams.get("reason");
+      const isCancelled =
+        paymentStatus === "cancelled" || paymentStatus === "stripe_cancelled";
+      const providerLabel =
+        paymentStatus === "stripe_cancelled" ? "Stripe" : "SSLCommerz";
+      const msg = isCancelled
+        ? `${providerLabel} payment was cancelled. Your active seat hold is still preserved — retry anytime.`
+        : reason
+          ? `${providerLabel} payment failed: ${reason} Your active hold is preserved.`
+          : `${providerLabel} payment failed. Your active seat hold is still preserved — retry anytime.`;
+      setCheckoutError(msg);
+      toast.warning(isCancelled ? "Payment cancelled" : "Payment failed", msg);
+      setIdempotencyKey(generateIdempotencyKey());
+    }
+  }, [searchParams, toast, user, router]);
 
   const loadHold = useCallback(async () => {
     setLoading(true);
@@ -184,6 +275,50 @@ export default function CheckoutPage() {
 
     setSubmitting(true);
     try {
+      if (gatewayMode === "SSLCOMMERZ") {
+        const initRes = await initiateSslCommerzCheckout({
+          holdId: hold.holdId,
+          idempotencyKey,
+          passengers: parsedPassengers.data,
+        });
+
+        if (!initRes.success) {
+          setCheckoutError(initRes.error.message);
+          toast.error("SSLCommerz init failed", initRes.error.message);
+          setIdempotencyKey(generateIdempotencyKey());
+          return;
+        }
+
+        toast.info(
+          "Redirecting to SSLCommerz...",
+          `Transaction ${initRes.data.tranId} created. Complete payment before your hold expires.`
+        );
+        window.location.assign(initRes.data.gatewayPageUrl);
+        return;
+      }
+
+      if (gatewayMode === "STRIPE") {
+        const initRes = await initiateStripeCheckout({
+          holdId: hold.holdId,
+          idempotencyKey,
+          passengers: parsedPassengers.data,
+        });
+
+        if (!initRes.success) {
+          setCheckoutError(initRes.error.message);
+          toast.error("Stripe init failed", initRes.error.message);
+          setIdempotencyKey(generateIdempotencyKey());
+          return;
+        }
+
+        toast.info(
+          "Redirecting to Stripe Checkout...",
+          "Complete card payment before your 10-minute seat hold expires."
+        );
+        window.location.assign(initRes.data.checkoutUrl);
+        return;
+      }
+
       const res = await submitBookingCheckout({
         holdId: hold.holdId,
         idempotencyKey,
@@ -462,7 +597,11 @@ export default function CheckoutPage() {
                   <div className="border-b border-slate-200/80 pb-4 dark:border-white/10">
                     <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                       <CreditCard className="h-4 w-4" />
-                      Simulated Payment Gateway
+                      {gatewayMode === "SSLCOMMERZ"
+                        ? `SSLCommerz (${providers.sslcommerzMode})`
+                        : gatewayMode === "STRIPE"
+                          ? `Stripe (${providers.stripeMode})`
+                          : "Simulated Payment Gateway"}
                     </div>
                     <h2 className="mt-1 text-base font-extrabold text-slate-900 dark:text-white">
                       Order & Settlement Summary
@@ -492,46 +631,115 @@ export default function CheckoutPage() {
 
                   <div>
                     <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Payment Channel
-                    </label>
-                    <select
-                      value={methodHint}
-                      onChange={(e) =>
-                        setMethodHint(e.target.value as PaymentMethodHint)
-                      }
-                      className="rail-input"
-                    >
-                      {PaymentMethodHintSchema.options.map((m) => (
-                        <option key={m} value={m}>
-                          {METHOD_LABELS[m]}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      Sandbox Outcome (Test Retry Behavior)
+                      Payment Gateway
                     </label>
                     <div className="grid grid-cols-3 gap-1.5">
-                      {SimulatedOutcomeSchema.options.map((out) => (
-                        <button
-                          key={out}
-                          type="button"
-                          onClick={() => setSimulatedOutcome(out)}
-                          className={`rounded-xl border px-2 py-2 text-[11px] font-bold transition ${
-                            simulatedOutcome === out
-                              ? out === "SUCCESS"
-                                ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-slate-950"
-                                : "border-amber-600 bg-amber-500 text-white"
-                              : "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
-                          }`}
-                        >
-                          {out}
-                        </button>
-                      ))}
+                      <button
+                        type="button"
+                        onClick={() => setGatewayMode("SIMULATED")}
+                        className={`rounded-xl border px-2 py-2 text-xs font-bold transition ${
+                          gatewayMode === "SIMULATED"
+                            ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-slate-950"
+                            : "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                        }`}
+                      >
+                        Simulated
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!providers.sslcommerzEnabled}
+                        onClick={() => setGatewayMode("SSLCOMMERZ")}
+                        className={`rounded-xl border px-2 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                          gatewayMode === "SSLCOMMERZ"
+                            ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-slate-950"
+                            : "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                        }`}
+                      >
+                        SSLCommerz
+                        <span className="block text-[10px] font-medium opacity-80">
+                          {providers.sslcommerzEnabled
+                            ? providers.sslcommerzMode === "LIVE"
+                              ? "Live"
+                              : "Sandbox"
+                            : "Off"}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!providers.stripeEnabled}
+                        onClick={() => setGatewayMode("STRIPE")}
+                        className={`rounded-xl border px-2 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                          gatewayMode === "STRIPE"
+                            ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-slate-950"
+                            : "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                        }`}
+                      >
+                        Stripe
+                        <span className="block text-[10px] font-medium opacity-80">
+                          {providers.stripeEnabled
+                            ? providers.stripeMode === "LIVE"
+                              ? "Live"
+                              : "Test"
+                            : "Off"}
+                        </span>
+                      </button>
                     </div>
                   </div>
+
+                  {gatewayMode === "SIMULATED" ? (
+                    <>
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Payment Channel
+                        </label>
+                        <select
+                          value={methodHint}
+                          onChange={(e) =>
+                            setMethodHint(e.target.value as PaymentMethodHint)
+                          }
+                          className="rail-input"
+                        >
+                          {SIMULATED_METHODS.map((m) => (
+                            <option key={m} value={m}>
+                              {METHOD_LABELS[m]}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          Sandbox Outcome (Test Retry Behavior)
+                        </label>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {SimulatedOutcomeSchema.options.map((out) => (
+                            <button
+                              key={out}
+                              type="button"
+                              onClick={() => setSimulatedOutcome(out)}
+                              className={`rounded-xl border px-2 py-2 text-[11px] font-bold transition ${
+                                simulatedOutcome === out
+                                  ? out === "SUCCESS"
+                                    ? "border-emerald-600 bg-emerald-600 text-white dark:border-emerald-400 dark:bg-emerald-500 dark:text-slate-950"
+                                    : "border-amber-600 bg-amber-500 text-white"
+                                  : "border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                              }`}
+                            >
+                              {out}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  ) : gatewayMode === "SSLCOMMERZ" ? (
+                    <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-3.5 text-xs text-slate-600 dark:text-slate-300">
+                      You will be redirected to SSLCommerz ({providers.sslcommerzMode}) to pay securely via bKash, Nagad, Rocket, or local cards. Your booking is confirmed only after server-to-server validation.
+                    </div>
+                  ) : (
+                    <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-3.5 text-xs text-slate-600 dark:text-slate-300">
+                      You will be redirected to Stripe Checkout ({providers.stripeMode}) to pay via international Visa, Mastercard, or Amex in BDT. Your ticket is issued atomically via signed Stripe webhook.
+                    </div>
+                  )}
 
                   {checkoutError && (
                     <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
@@ -546,17 +754,31 @@ export default function CheckoutPage() {
                   >
                     {submitting ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
+                    ) : gatewayMode === "SIMULATED" ? (
                       <CheckCircle2 className="h-4 w-4" />
+                    ) : (
+                      <ExternalLink className="h-4 w-4" />
                     )}
                     {submitting
-                      ? "Processing Settlement..."
-                      : `Pay ${formatBDT(hold.totalAmountBDT)} & Issue Ticket`}
+                      ? gatewayMode === "SSLCOMMERZ"
+                        ? "Launching SSLCommerz..."
+                        : gatewayMode === "STRIPE"
+                          ? "Launching Stripe..."
+                          : "Processing Settlement..."
+                      : gatewayMode === "SSLCOMMERZ"
+                        ? `Pay ${formatBDT(hold.totalAmountBDT)} via SSLCommerz`
+                        : gatewayMode === "STRIPE"
+                          ? `Pay ${formatBDT(hold.totalAmountBDT)} via Stripe`
+                          : `Pay ${formatBDT(hold.totalAmountBDT)} & Issue Ticket`}
                   </button>
 
                   <p className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                     <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                    Idempotent ACID transaction · No real money charged
+                    {gatewayMode === "SSLCOMMERZ"
+                      ? `Server-verified SSLCommerz ${providers.sslcommerzMode} · Hold preserved on cancel`
+                      : gatewayMode === "STRIPE"
+                        ? `Signed Stripe ${providers.stripeMode} webhook · Hold preserved on cancel`
+                        : "Idempotent ACID transaction · No real money charged"}
                   </p>
                 </div>
               </aside>
@@ -565,5 +787,25 @@ export default function CheckoutPage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function CheckoutPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+          <Navbar />
+          <main className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
+            <div className="surface-card flex items-center justify-center gap-2 rounded-3xl p-12 text-sm text-slate-600 dark:text-slate-300">
+              <Loader2 className="h-5 w-5 animate-spin text-emerald-600 dark:text-emerald-400" />
+              Loading checkout...
+            </div>
+          </main>
+        </div>
+      }
+    >
+      <CheckoutPageContent />
+    </Suspense>
   );
 }

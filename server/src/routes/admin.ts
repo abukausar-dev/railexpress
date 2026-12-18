@@ -24,10 +24,17 @@ import {
   toggleTripSeatBlocks,
 } from "../services/adminOpsService.js";
 import {
+  cancelBookingByAdmin,
+  listAdminUsers,
+  updateAdminUserRole,
+} from "../services/adminInlineOpsService.js";
+import {
   AdminAuditLogsQuerySchema,
   AdminBookingsQuerySchema,
+  AdminCancelBookingSchema,
   AdminCancelTripSchema,
   AdminTripsQuerySchema,
+  AdminUpdateUserRoleSchema,
   BlockSeatsSchema,
   CreateStationSchema,
   CreateTrainSchema,
@@ -35,11 +42,13 @@ import {
   UpdateStationSchema,
   UpdateTrainSchema,
   type AdminAnalyticsDto,
+  type AdminCancelBookingResponseDto,
   type AdminCancelTripResponseDto,
   type AdminStationDto,
   type AdminTrainDto,
   type AdminTripDetailDto,
   type AdminTripSummaryDto,
+  type AdminUserDto,
   type AuditLogDto,
   type BlockSeatsResultDto,
   type GenerateTripsResultDto,
@@ -251,5 +260,57 @@ adminRouter.get(
     const db = resolveRequestDb(req);
     const logs = await listAdminAuditLogs(db, query);
     res.json({ success: true, data: { logs } });
+  },
+);
+
+adminRouter.post(
+  "/bookings/:pnr/cancel",
+  async (
+    req: AuthenticatedRequest,
+    res: Response<ApiSuccessResponse<AdminCancelBookingResponseDto>>,
+  ) => {
+    const body = AdminCancelBookingSchema.parse(req.body ?? {});
+    const db = resolveRequestDb(req);
+    const mongoClient = resolveRequestMongoClient(req);
+    const result = await cancelBookingByAdmin(
+      db,
+      req.auth!.userId,
+      String(req.params.pnr ?? ""),
+      {
+        ...(body.reason ? { reason: body.reason } : {}),
+        ...(mongoClient ? { mongoClient } : {}),
+      },
+    );
+    res.json({ success: true, data: result });
+  },
+);
+
+adminRouter.get(
+  "/users",
+  async (
+    req: AuthenticatedRequest,
+    res: Response<ApiSuccessResponse<{ users: AdminUserDto[] }>>,
+  ) => {
+    const db = resolveRequestDb(req);
+    const users = await listAdminUsers(db);
+    res.json({ success: true, data: { users } });
+  },
+);
+
+adminRouter.patch(
+  "/users/:id/role",
+  async (
+    req: AuthenticatedRequest,
+    res: Response<ApiSuccessResponse<{ user: AdminUserDto }>>,
+  ) => {
+    const body = AdminUpdateUserRoleSchema.parse(req.body);
+    const db = resolveRequestDb(req);
+    const user = await updateAdminUserRole(
+      db,
+      req.auth!.userId,
+      String(req.params.id ?? ""),
+      body.role,
+    );
+    res.json({ success: true, data: { user } });
   },
 );

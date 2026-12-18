@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildBookingsCsv,
+  computeAdminAttentionItems,
+  computeTrainOccupancyBreakdown,
+} from "../src/lib/adminHelpers";
+import { getDictionary } from "../src/i18n/dictionaries";
+import {
   ChangePasswordFormSchema,
   LoginFormSchema,
   RegisterFormSchema,
@@ -30,7 +36,9 @@ import { trimToastQueue, type ToastItem } from "../src/components/ToastProvider"
 import { formatHoldCountdown } from "../src/lib/bookingApi";
 import {
   categorizeBooking,
+  computePassengerDashboardStats,
   filterBookingsByTab,
+  formatTimeUntilDeparture,
   getBookingRefundPreview,
 } from "../src/lib/bookingsHelpers";
 import { CheckoutPassengersSchema } from "../src/types/booking";
@@ -362,5 +370,145 @@ describe("client domain helpers and validation", () => {
       now,
     );
     expect(filtered.map((b) => b.pnr)).toEqual(["A"]);
+  });
+
+  it("provides complete English and Bangla UI dictionaries with matching keys", () => {
+    const en = getDictionary("en");
+    const bn = getDictionary("bn");
+
+    expect(Object.keys(bn.nav)).toEqual(Object.keys(en.nav));
+    expect(Object.keys(bn.bookings)).toEqual(Object.keys(en.bookings));
+    expect(en.nav.searchTrains).toBe("Search Trains");
+    expect(bn.nav.searchTrains).toBe("ট্রেন খুঁজুন");
+    expect(bn.bookings.reschedule).toBe("তারিখ পরিবর্তন");
+  });
+
+  it("computes passenger dashboard KPIs, earliest next departure, and countdown labels", () => {
+    const now = Date.parse("2026-12-18T12:00:00Z");
+    const stats = computePassengerDashboardStats(
+      [
+        {
+          pnr: "RX-LATER",
+          status: "CONFIRMED" as const,
+          boardingDepartureAt: new Date(now + 50 * 60 * 60 * 1000).toISOString(),
+          totalAmountBDT: 1200,
+          refundAmountBDT: 0,
+        },
+        {
+          pnr: "RX-SOONEST",
+          status: "CONFIRMED" as const,
+          boardingDepartureAt: new Date(now + 5 * 60 * 60 * 1000).toISOString(),
+          totalAmountBDT: 800,
+          refundAmountBDT: 0,
+        },
+        {
+          pnr: "RX-CANCELLED",
+          status: "CANCELLED_BY_USER" as const,
+          boardingDepartureAt: new Date(now + 24 * 60 * 60 * 1000).toISOString(),
+          totalAmountBDT: 1000,
+          refundAmountBDT: 900,
+        },
+      ],
+      now,
+    );
+
+    expect(stats.upcomingCount).toBe(2);
+    expect(stats.cancelledCount).toBe(1);
+    expect(stats.totalSpentBDT).toBe(2000);
+    expect(stats.totalRefundedBDT).toBe(900);
+    expect(stats.nextDeparture?.pnr).toBe("RX-SOONEST");
+    expect(
+      formatTimeUntilDeparture(new Date(now + 5 * 60 * 60 * 1000).toISOString(), now)
+    ).toBe("5h 0m");
+    expect(
+      formatTimeUntilDeparture(new Date(now + 50 * 60 * 60 * 1000).toISOString(), now)
+    ).toBe("2d 2h");
+  });
+
+  it("computes admin attention alerts, train occupancy breakdown, and RFC-4180 CSV export", () => {
+    const now = Date.parse("2026-12-18T12:00:00Z");
+    const trips = [
+      {
+        id: "t1",
+        trainId: "tr1",
+        trainNumber: "701",
+        trainName: "Suborna Express",
+        journeyDate: "2026-12-19",
+        departureAt: new Date(now + 12 * 60 * 60 * 1000).toISOString(),
+        status: "SCHEDULED" as const,
+        routeLabel: "DAC -> CGP",
+        totalSeats: 100,
+        blockedSeats: 2,
+        bookedSeatInstances: 82,
+      },
+      {
+        id: "t2",
+        trainId: "tr2",
+        trainNumber: "702",
+        trainName: "Sonar Bangla",
+        journeyDate: "2026-12-20",
+        departureAt: new Date(now + 36 * 60 * 60 * 1000).toISOString(),
+        status: "SCHEDULED" as const,
+        routeLabel: "DAC -> CGP",
+        totalSeats: 100,
+        blockedSeats: 0,
+        bookedSeatInstances: 30,
+      },
+    ];
+    const analytics = {
+      grossRevenueBDT: 10000,
+      totalRefundedBDT: 1000,
+      netRevenueBDT: 9000,
+      bookingsByStatus: {
+        CONFIRMED: 10,
+        CANCELLED_BY_USER: 1,
+        CANCELLED_BY_ADMIN: 1,
+      },
+      tripsByStatus: { SCHEDULED: 2, CANCELLED: 0 },
+      totalTrips: 2,
+      occupancyPercentage: 56,
+      activeHoldsCount: 3,
+    };
+
+    const alerts = computeAdminAttentionItems(analytics, trips, now);
+    expect(alerts.map((a) => a.id)).toEqual([
+      "high-occupancy-48h",
+      "maintenance-blocked",
+      "active-holds",
+      "admin-cancellations",
+    ]);
+
+    const occ = computeTrainOccupancyBreakdown(trips);
+    expect(occ[0]).toMatchObject({ trainNumber: "701", occupancyPct: 82, blockedSeats: 2 });
+    expect(occ[1]).toMatchObject({ trainNumber: "702", occupancyPct: 30 });
+
+    const csv = buildBookingsCsv([
+      {
+        id: "b1",
+        pnr: "RX-261219-ABC123",
+        userId: "u1",
+        tripId: "t1",
+        trainNumber: "701",
+        trainName: 'Suborna, "Express"',
+        fromStopIndex: 0,
+        toStopIndex: 1,
+        fromStationCode: "DAC",
+        fromStationName: "Dhaka",
+        toStationCode: "CGP",
+        toStationName: "Chattogram",
+        boardingDepartureAt: "2026-12-19T01:00:00Z",
+        alightingArrivalAt: "2026-12-19T06:00:00Z",
+        seatIds: ["KA-01", "KA-02"],
+        passengers: [],
+        totalAmountBDT: 1980,
+        refundAmountBDT: 0,
+        status: "CONFIRMED",
+        qrToken: "jwt",
+        createdAt: "2026-12-18T10:00:00Z",
+      },
+    ]);
+    expect(csv).toContain("PNR,Status,TrainNumber");
+    expect(csv).toContain('"Suborna, ""Express"""');
+    expect(csv).toContain("KA-01 KA-02");
   });
 });

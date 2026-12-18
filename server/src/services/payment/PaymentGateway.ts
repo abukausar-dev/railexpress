@@ -19,6 +19,8 @@ export interface InitiatePaymentResult {
 
 export interface RefundPaymentRequest {
   providerTxnId: string;
+  bankTranId?: string;
+  stripePaymentIntentId?: string;
   refundAmountBDT: number;
   reason: string;
 }

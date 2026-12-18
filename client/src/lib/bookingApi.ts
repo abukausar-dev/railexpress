@@ -3,12 +3,18 @@ import type { ApiResponse } from "../types/api";
 import type {
   BookingDto,
   CancelBookingResponseDto,
+  CancelSeatsResponseDto,
   CheckoutResponseDto,
   CreateHoldInput,
   HoldDto,
   PassengerInput,
   PaymentMethodHint,
+  PaymentProvidersStatusDto,
+  RescheduleBookingResponseDto,
   SimulatedOutcome,
+  SslCommerzInitResponseDto,
+  StripeInitResponseDto,
+  StripeSessionStatusDto,
   VerifiedBookingDto,
 } from "../types/booking";
 
@@ -80,6 +86,45 @@ export async function submitBookingCheckout(input: {
   });
 }
 
+export async function fetchPaymentProviders(): Promise<
+  ApiResponse<PaymentProvidersStatusDto>
+> {
+  return apiFetch<PaymentProvidersStatusDto>("/api/payments/providers", {
+    cache: "no-store",
+  });
+}
+
+export async function initiateSslCommerzCheckout(input: {
+  holdId: string;
+  idempotencyKey: string;
+  passengers: PassengerInput[];
+}): Promise<ApiResponse<SslCommerzInitResponseDto>> {
+  return apiFetch<SslCommerzInitResponseDto>("/api/payments/sslcommerz/init", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function initiateStripeCheckout(input: {
+  holdId: string;
+  idempotencyKey: string;
+  passengers: PassengerInput[];
+}): Promise<ApiResponse<StripeInitResponseDto>> {
+  return apiFetch<StripeInitResponseDto>("/api/payments/stripe/init", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export async function fetchStripeSessionStatus(
+  sessionId: string
+): Promise<ApiResponse<StripeSessionStatusDto>> {
+  return apiFetch<StripeSessionStatusDto>(
+    `/api/payments/stripe/session/${encodeURIComponent(sessionId)}`,
+    { cache: "no-store" }
+  );
+}
+
 export async function fetchBookingByPnr(
   pnr: string
 ): Promise<ApiResponse<{ booking: BookingDto }>> {
@@ -106,6 +151,32 @@ export async function cancelBookingByPnr(
     {
       method: "POST",
     },
+  );
+}
+
+export async function cancelBookingSeats(
+  pnr: string,
+  seatIds: string[]
+): Promise<ApiResponse<CancelSeatsResponseDto>> {
+  return apiFetch<CancelSeatsResponseDto>(
+    `/api/bookings/${encodeURIComponent(pnr.trim().toUpperCase())}/cancel-seats`,
+    {
+      method: "POST",
+      body: JSON.stringify({ seatIds }),
+    }
+  );
+}
+
+export async function rescheduleBooking(
+  pnr: string,
+  input: { targetTripId: string; targetSeatIds: string[] }
+): Promise<ApiResponse<RescheduleBookingResponseDto>> {
+  return apiFetch<RescheduleBookingResponseDto>(
+    `/api/bookings/${encodeURIComponent(pnr.trim().toUpperCase())}/reschedule`,
+    {
+      method: "POST",
+      body: JSON.stringify(input),
+    }
   );
 }
 

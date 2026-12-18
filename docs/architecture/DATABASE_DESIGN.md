@@ -77,7 +77,7 @@ erDiagram
 - **Indexes:** `{ pnr: 1 }` (`unique`), `{ userId: 1, createdAt: -1 }`, `{ tripId: 1, status: 1 }`
 
 ### 3.7 `payments`
-- **Fields:** `_id`, `idempotencyKey` (`unique`), `holdId`, `bookingId` (nullable until `PAID`), `userId`, `provider` (`SIMULATED | SSLCOMMERZ | STRIPE`), `providerTxnId`, `methodHint`, `amountBDT`, `refundAmountBDT`, `status` (`PENDING | PAID | FAILED | TIMED_OUT | REFUNDED`), `failureReason?`, `createdAt`, `updatedAt`
+- **Fields:** `_id`, `idempotencyKey` (`unique`), `holdId`, `bookingId` (nullable until `PAID`), `userId`, `provider` (`SIMULATED | SSLCOMMERZ | STRIPE`), `providerTxnId`, `valId?`, `bankTranId?`, `stripeSessionId?`, `stripePaymentIntentId?`, `methodHint`, `amountBDT`, `refundAmountBDT`, `status` (`PENDING | PAID | FAILED | TIMED_OUT | REFUNDED`), `failureReason?`, `pendingCheckout?` (`passengers[]`, cleared on settlement/failure), `createdAt`, `updatedAt`
 - **Indexes:** `{ idempotencyKey: 1 }` (`unique`), `{ bookingId: 1 }`, `{ holdId: 1 }`
 
 ### 3.8 `audit_logs`
@@ -104,3 +104,6 @@ erDiagram
    - Inside a **MongoDB ACID transaction**: verify ownership, `status === "CONFIRMED"`, and `boardingDepartureAt - now >= 2 hours`; compute tiered `refundAmountBDT`; update `bookings` to `CANCELLED_BY_USER`; update `payments` to `REFUNDED`; pull `BOOKED` segments matching `bookingId` from `trips`.
 4. **Admin Trip Cancellation (`POST /api/admin/trips/:tripId/cancel`):**
    - Inside a **MongoDB ACID transaction**: mark `trips.status = "CANCELLED"`, clear all `LOCKED`/`BOOKED` reservations and delete any `seat_holds` for `tripId`, transition all `CONFIRMED` bookings on `tripId` to `CANCELLED_BY_ADMIN` with `refundAmountBDT = totalAmountBDT` (100%), and mark their `payments` as `REFUNDED`.
+5. **Partial Seat Cancellation & Rescheduling (`POST /api/bookings/:pnr/cancel-seats`, `/reschedule`):**
+   - Partial cancel pulls `BOOKED` segments only for cancelled `seatIds`, prorates tiered refunds, and keeps remaining seats `CONFIRMED` inside an ACID transaction.
+   - Reschedule atomically reserves `targetSeatIds` on the target trip with zero-overlap check (`409 SEAT_CONFLICT` if taken), releases old `BOOKED` segments, refunds any downgrade fare delta, and updates `bookings` + `audit_logs`.

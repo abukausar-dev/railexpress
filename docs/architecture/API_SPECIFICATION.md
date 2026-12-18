@@ -110,6 +110,44 @@ Handled by **Better Auth** (`toNodeHandler(auth)`) mounted before `express.json(
 ### `POST /api/bookings/:pnr/cancel` *(Auth, Owner)*
 - Enforces `>= 2 hours` before `boardingDepartureAt`, calculates tiered refund (`90%` / `75%` / `50%`), releases seat segments, and returns `{ booking, refundAmountBDT, refundPercentage }`.
 
+### `POST /api/bookings/:pnr/cancel-seats` *(Auth + Verified Email, Owner, Rate-Limited)*
+- **Body:** `{ seatIds: string[] }` (1..6 unique seats belonging to the PNR)
+- Cancels a subset of seats on a `CONFIRMED` booking (`>= 2h` before `boardingDepartureAt`), computes prorated tiered refund (`90%/75%/50%`), pulls `BOOKED` segments only for cancelled seats inside an ACID transaction, and delegates to full PNR cancel if all remaining seats are selected. Returns `{ booking, cancelledSeatIds, refundAmountBDT, refundPercentage }`.
+
+### `POST /api/bookings/:pnr/reschedule` *(Auth + Verified Email, Owner, Rate-Limited)*
+- **Body:** `{ targetTripId: string, targetSeatIds: string[] }` (exact same seat count as active PNR, single class)
+- Enforces `>= 2h` cutoff on current boarding departure and `>= 30m` booking cutoff on target trip, atomically reserves `targetSeatIds` with zero-overlap check (`409 SEAT_CONFLICT` if taken), releases old `BOOKED` segments, refunds any downgrade fare delta, updates PNR + passengers, and appends `BOOKING_RESCHEDULED` audit log. Returns `{ booking, fareDifferenceBDT, refundAmountBDT }`.
+
+---
+
+## 4B. Hosted Payments & Webhooks (`/api/payments/*`, `/api/webhooks/*`)
+
+### `GET /api/payments/providers` *(Public)*
+- Returns active payment gateway configuration: `{ simulatedEnabled, sslcommerzEnabled, sslcommerzMode: "SANDBOX" | "LIVE", stripeEnabled, stripeMode: "TEST" | "LIVE" }`.
+
+### `POST /api/payments/sslcommerz/init` *(Auth + Verified Email, Rate-Limited)*
+- **Body:** `{ holdId, idempotencyKey, passengers[] }`
+- Validates active hold, 30-min boarding cutoff, and seat blocks; creates a `PENDING` `SSLCOMMERZ` payment record; initializes an SSLCommerz hosted session; returns `201` `{ gatewayPageUrl, tranId, payment }` (or `503 PAYMENT_GATEWAY_NOT_CONFIGURED` if credentials are unset).
+
+### `POST /api/payments/stripe/init` *(Auth + Verified Email, Rate-Limited)*
+- **Body:** `{ holdId, idempotencyKey, passengers[] }`
+- Validates active hold, 30-min boarding cutoff, and seat blocks; creates a `PENDING` `STRIPE` payment record; creates a Stripe Checkout Session in `BDT`; returns `201` `{ checkoutUrl, sessionId, payment }` (or `503 PAYMENT_GATEWAY_NOT_CONFIGURED` if credentials are unset).
+
+### `GET /api/payments/stripe/session/:sessionId` *(Auth, Owner)*
+- Returns `{ sessionId, status, pnr?, failureReason? }` so the client can resolve the confirmed PNR immediately after returning from Stripe Checkout (`403` for non-owners).
+
+### `POST /api/webhooks/sslcommerz/ipn` *(Server-to-Server, Rate-Limited)*
+- Validates `val_id`, `tran_id`, `currency: "BDT"`, and exact server-computed `amountBDT` against the SSLCommerz Validator API before atomically settling `PENDING → PAID` and `LOCKED → BOOKED` inside a MongoDB ACID transaction. Idempotent on duplicate deliveries and concurrent browser-redirect races.
+
+### `POST /api/webhooks/sslcommerz/success` | `/fail` | `/cancel` *(Gateway Redirect Callbacks)*
+- `/success` validates and settles idempotently, then `303` redirects to `${CLIENT_ORIGIN}/bookings/:pnr?payment=sslcommerz_success` (or `/checkout?payment=failed` on error).
+- `/fail` and `/cancel` mark the `PENDING` payment `FAILED`, **preserve the active `seat_holds` record** for retry, and `303` redirect to `${CLIENT_ORIGIN}/checkout?payment=failed|cancelled`.
+
+### `POST /api/webhooks/stripe` *(Signed Stripe Webhook, Rate-Limited)*
+- Verifies `Stripe-Signature` HMAC-SHA256 against the raw request body with a 5-minute timestamp tolerance (`400 INVALID_WEBHOOK_SIGNATURE` on mismatch).
+- On `checkout.session.completed` (`payment_status === "paid"`), validates `currency === "bdt"` and exact `amount_total === amountBDT * 100`, then atomically settles `PENDING → PAID` and `LOCKED → BOOKED` idempotently.
+- On `checkout.session.expired` / `checkout.session.async_payment_failed`, marks the `PENDING` payment `FAILED` while **preserving the active `seat_holds` record** for retry.
+
 ---
 
 ## 5. Operations Admin (`/api/admin/*`) *(Auth + `role === "ADMIN"`)*
@@ -121,4 +159,6 @@ Handled by **Better Auth** (`toNodeHandler(auth)`) mounted before `express.json(
 - `PATCH /api/admin/trips/:tripId/seats/block` — `{ seatIds, blocked: boolean }` — Maintenance block/unblock.
 - `POST /api/admin/trips/:tripId/cancel` — Cancels trip, invalidates holds, transitions confirmed PNRs to `CANCELLED_BY_ADMIN` with `100%` refund.
 - `GET /api/admin/bookings` — Filterable list of all platform bookings.
+- `POST /api/admin/bookings/:pnr/cancel` — Cancels an individual confirmed PNR with `100%` refund, releases `BOOKED` seat segments, updates `payments` to `REFUNDED`, and appends `ADMIN_BOOKING_CANCELLED` audit log.
+- `GET /api/admin/users` & `PATCH /api/admin/users/:id/role` — Lists registered accounts and promotes/demotes `USER` ↔ `ADMIN` (blocks self-demotion; logs `ADMIN_USER_ROLE_UPDATED`).
 - `GET /api/admin/audit-logs` — Paginated audit log stream.

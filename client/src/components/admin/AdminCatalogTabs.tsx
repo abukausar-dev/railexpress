@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Plus } from "lucide-react";
+import { Loader2, Pencil, Plus, X } from "lucide-react";
 import { useToast } from "@/components/ToastProvider";
 import {
   createAdminStation,
@@ -194,6 +194,47 @@ export function AdminTrainsPanel({
   const [durationMin, setDurationMin] = useState(320);
   const [distanceKm, setDistanceKm] = useState(320);
   const [saving, setSaving] = useState(false);
+  const [editingTrain, setEditingTrain] = useState<AdminTrainDto | null>(null);
+  const [editDep, setEditDep] = useState("07:00");
+  const [editRates, setEditRates] = useState({
+    AC_BERTH: 4.5,
+    AC_CHAIR: 3.1,
+    FIRST_CHAIR: 2.6,
+    SHOVAN_CHAIR: 1.5,
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  function openEditTrain(train: AdminTrainDto) {
+    setEditingTrain(train);
+    setEditDep(train.departureTimeHHMM);
+    setEditRates({ ...train.ratePerKm });
+  }
+
+  async function handleSaveTrainEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingTrain) return;
+    setSavingEdit(true);
+    try {
+      const res = await updateAdminTrain(editingTrain.id, {
+        departureTimeHHMM: editDep,
+        ratePerKm: editRates,
+      });
+      if (!res.success) {
+        toast.error("Train update failed", res.error.message);
+        return;
+      }
+      toast.success(
+        `Train #${editingTrain.trainNumber} updated`,
+        `Departure ${editDep} BST & per-km fares saved.`,
+      );
+      setEditingTrain(null);
+      await onRefresh();
+    } catch {
+      toast.error("Network error", "Unable to update train.");
+    } finally {
+      setSavingEdit(false);
+    }
+  }
 
   async function handleCreateTrain(e: React.FormEvent) {
     e.preventDefault();
@@ -384,16 +425,115 @@ export function AdminTrainsPanel({
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={() => void handleToggleTrain(t)}
-              className="rounded-xl border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 hover:border-emerald-500/40 dark:border-white/15 dark:text-slate-200"
-            >
-              {t.active ? "Active (Pause)" : "Paused (Activate)"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openEditTrain(t)}
+                className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-1.5 font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:border-emerald-400/30 dark:text-emerald-300"
+              >
+                <Pencil className="h-3 w-3" />
+                Edit Fares
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleToggleTrain(t)}
+                className="rounded-xl border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 hover:border-emerald-500/40 dark:border-white/15 dark:text-slate-200"
+              >
+                {t.active ? "Active (Pause)" : "Paused (Activate)"}
+              </button>
+            </div>
           </div>
         ))}
       </div>
+
+      {editingTrain && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={(e) => void handleSaveTrainEdit(e)}
+            className="surface-card w-full max-w-md space-y-4 rounded-3xl p-6 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                  Edit #{editingTrain.trainNumber} {editingTrain.name}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Update base departure time & per-km class rates (BDT/km).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingTrain(null)}
+                className="rounded-lg p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+                Departure Time (HH:mm BST)
+              </label>
+              <input
+                value={editDep}
+                onChange={(e) => setEditDep(e.target.value)}
+                pattern="^([01]\d|2[0-3]):[0-5]\d$"
+                required
+                className="rail-input font-mono w-full rounded-xl px-3 py-2 text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              {(
+                ["AC_BERTH", "AC_CHAIR", "FIRST_CHAIR", "SHOVAN_CHAIR"] as const
+              ).map((cls) => (
+                <div key={cls}>
+                  <label className="mb-1 block text-[11px] font-semibold uppercase text-slate-500 dark:text-slate-400">
+                    {cls.replace("_", " ")} (৳/km)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0.5"
+                    max="100"
+                    required
+                    value={editRates[cls]}
+                    onChange={(e) =>
+                      setEditRates((prev) => ({
+                        ...prev,
+                        [cls]: Number(e.target.value) || 0.5,
+                      }))
+                    }
+                    className="rail-input font-mono w-full rounded-xl px-3 py-2 text-xs"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingTrain(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 dark:border-white/15 dark:text-slate-200"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingEdit}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50 dark:bg-emerald-500 dark:text-slate-950"
+              >
+                {savingEdit && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Save Changes
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

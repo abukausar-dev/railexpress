@@ -178,11 +178,19 @@ export interface PaymentDoc {
   userId: ObjectId;
   provider: PaymentProvider;
   providerTxnId: string;
+  valId?: string;
+  bankTranId?: string;
+  stripeSessionId?: string;
+  stripePaymentIntentId?: string;
   methodHint?: string;
   amountBDT: number;
   refundAmountBDT: number;
   status: PaymentStatus;
   failureReason?: string;
+  pendingCheckout?: {
+    passengers: BookingPassenger[];
+    methodHint?: string;
+  };
   createdAt: Date;
   updatedAt: Date;
 }

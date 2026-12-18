@@ -3,11 +3,13 @@ import type { ApiResponse, SeatClass } from "../types/api";
 import type { BookingDto, BookingStatus } from "../types/booking";
 import type {
   AdminAnalyticsDto,
+  AdminCancelBookingResponseDto,
   AdminCancelTripResponseDto,
   AdminStationDto,
   AdminTrainDto,
   AdminTripDetailDto,
   AdminTripSummaryDto,
+  AdminUserDto,
   AuditLogDto,
   BlockSeatsResultDto,
   GenerateTripsResultDto,
@@ -203,5 +205,39 @@ export async function fetchAdminAuditLogs(filters: {
   return apiFetch<{ logs: AuditLogDto[] }>(
     `/api/admin/audit-logs${qs ? `?${qs}` : ""}`,
     { cache: "no-store" },
+  );
+}
+
+export async function cancelAdminBookingByPnr(
+  pnr: string,
+  reason?: string,
+): Promise<ApiResponse<AdminCancelBookingResponseDto>> {
+  return apiFetch<AdminCancelBookingResponseDto>(
+    `/api/admin/bookings/${encodeURIComponent(pnr.trim().toUpperCase())}/cancel`,
+    {
+      method: "POST",
+      body: JSON.stringify(reason ? { reason } : {}),
+    },
+  );
+}
+
+export async function fetchAdminUsers(): Promise<
+  ApiResponse<{ users: AdminUserDto[] }>
+> {
+  return apiFetch<{ users: AdminUserDto[] }>("/api/admin/users", {
+    cache: "no-store",
+  });
+}
+
+export async function updateAdminUserRole(
+  userId: string,
+  role: "USER" | "ADMIN",
+): Promise<ApiResponse<{ user: AdminUserDto }>> {
+  return apiFetch<{ user: AdminUserDto }>(
+    `/api/admin/users/${encodeURIComponent(userId)}/role`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    },
   );
 }
