@@ -86,6 +86,11 @@ export function createAuth(databaseOverride?: BetterAuthOptions["database"]) {
     ...(socialProviders ? { socialProviders } : {}),
     advanced: {
       useSecureCookies: env.NODE_ENV === "production",
+      defaultCookieAttributes: {
+        sameSite: env.NODE_ENV === "production" ? "none" : "lax",
+        secure: env.NODE_ENV === "production",
+        httpOnly: true,
+      },
     },
     plugins: [
       jwt({
