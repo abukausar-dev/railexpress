@@ -7,8 +7,10 @@ import {
 } from "../middlewares/auth.js";
 import { createRateLimiter } from "../middlewares/rateLimit.js";
 import {
+  cancelBookingByUser,
   checkoutBooking,
   getBookingByPnrForViewer,
+  listUserBookings,
   verifyPublicBooking,
 } from "../services/bookingService.js";
 import type { ApiSuccessResponse } from "../types/api.js";
@@ -16,6 +18,7 @@ import {
   CheckoutBodySchema,
   VerifyBookingQuerySchema,
   type BookingDto,
+  type CancelBookingResponseDto,
   type CheckoutResponseDto,
   type VerifiedBookingDto,
 } from "../types/booking.js";
@@ -79,6 +82,23 @@ bookingsRouter.post(
 );
 
 bookingsRouter.get(
+  "/",
+  requireAuth,
+  async (
+    req: AuthenticatedRequest,
+    res: Response<ApiSuccessResponse<{ bookings: BookingDto[] }>>
+  ) => {
+    const db = resolveRequestDb(req);
+    const bookings = await listUserBookings(db, req.auth!.userId);
+
+    res.status(200).json({
+      success: true,
+      data: { bookings },
+    });
+  }
+);
+
+bookingsRouter.get(
   "/:pnr",
   requireAuth,
   async (
@@ -96,6 +116,30 @@ bookingsRouter.get(
     res.status(200).json({
       success: true,
       data: { booking },
+    });
+  }
+);
+
+bookingsRouter.post(
+  "/:pnr/cancel",
+  requireAuth,
+  requireVerifiedEmail,
+  async (
+    req: AuthenticatedRequest & { params: { pnr: string } },
+    res: Response<ApiSuccessResponse<CancelBookingResponseDto>>
+  ) => {
+    const db = resolveRequestDb(req);
+    const mongoClient = resolveRequestMongoClient(req);
+    const result = await cancelBookingByUser(
+      db,
+      req.params.pnr,
+      req.auth!.userId,
+      { mongoClient }
+    );
+
+    res.status(200).json({
+      success: true,
+      data: result,
     });
   }
 );

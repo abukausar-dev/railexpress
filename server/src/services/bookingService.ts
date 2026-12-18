@@ -4,6 +4,7 @@ import { getCollections } from "../db/collections.js";
 import { AppError } from "../middlewares/errorHandler.js";
 import type {
   BookingDto,
+  CancelBookingResponseDto,
   CheckoutBodyInput,
   CheckoutResponseDto,
   PaymentDto,
@@ -17,7 +18,11 @@ import type {
   PaymentDoc,
   UserRole,
 } from "../types/db.js";
-import { getStopTimestamp, isBookingOpenForBoardingStop } from "../utils/segments.js";
+import {
+  calculateCancellationRefund,
+  getStopTimestamp,
+  isBookingOpenForBoardingStop,
+} from "../utils/segments.js";
 import { signQrTicketToken, verifyQrTicketToken } from "../utils/qrTicket.js";
 import type { PaymentGateway } from "./payment/PaymentGateway.js";
 import { simulatedPaymentGateway } from "./payment/SimulatedPaymentGateway.js";
@@ -67,6 +72,7 @@ async function formatBookingDto(doc: BookingDoc): Promise<BookingDto> {
     totalAmountBDT: doc.totalAmountBDT,
     refundAmountBDT: doc.refundAmountBDT,
     status: doc.status,
+    ...(doc.cancelledAt ? { cancelledAt: doc.cancelledAt.toISOString() } : {}),
     qrToken,
     createdAt: doc.createdAt.toISOString(),
   };
@@ -486,5 +492,171 @@ export async function verifyPublicBooking(
     seatIds: booking.seatIds,
     passengerCount: booking.passengers.length,
     totalAmountBDT: booking.totalAmountBDT,
+  };
+}
+
+export async function listUserBookings(
+  db: Db,
+  userIdRaw: string
+): Promise<BookingDto[]> {
+  const userId = parseObjectId(userIdRaw, "userId");
+  const cols = getCollections(db);
+  const docs = await cols.bookings
+    .find({ userId })
+    .sort({ createdAt: -1 })
+    .toArray();
+
+  return Promise.all(docs.map((doc) => formatBookingDto(doc)));
+}
+
+export async function cancelBookingByUser(
+  db: Db,
+  pnrRaw: string,
+  userIdRaw: string,
+  options: {
+    mongoClient?: MongoClient;
+    gateway?: PaymentGateway;
+    now?: Date;
+  } = {}
+): Promise<CancelBookingResponseDto> {
+  const now = options.now ?? new Date();
+  const gateway = options.gateway ?? simulatedPaymentGateway;
+  const userId = parseObjectId(userIdRaw, "userId");
+  const cols = getCollections(db);
+  const pnr = pnrRaw.trim().toUpperCase();
+
+  const booking = await cols.bookings.findOne({ pnr });
+  if (!booking) {
+    throw new AppError(404, "NOT_FOUND", "Booking not found.");
+  }
+
+  if (!booking.userId.equals(userId)) {
+    throw new AppError(
+      403,
+      "FORBIDDEN",
+      "You are not authorized to cancel this booking."
+    );
+  }
+
+  if (booking.status !== "CONFIRMED") {
+    throw new AppError(
+      409,
+      "ALREADY_CANCELLED",
+      "This booking has already been cancelled."
+    );
+  }
+
+  const refund = calculateCancellationRefund(
+    booking.boardingDepartureAt,
+    booking.totalAmountBDT,
+    now
+  );
+
+  if (!refund.eligible) {
+    throw new AppError(
+      400,
+      "CANCELLATION_CUTOFF_PASSED",
+      "Online cancellation closes 2 hours before boarding stop departure."
+    );
+  }
+
+  const paidPayment = await cols.payments.findOne({
+    bookingId: booking._id!,
+    status: "PAID",
+  });
+
+  if (paidPayment) {
+    await gateway.refundPayment({
+      providerTxnId: paidPayment.providerTxnId,
+      refundAmountBDT: refund.refundAmountBDT,
+      reason: `User cancellation (${refund.refundPercentage}% tier)`,
+    });
+  }
+
+  const updatedBooking: BookingDoc = {
+    ...booking,
+    status: "CANCELLED_BY_USER",
+    refundAmountBDT: refund.refundAmountBDT,
+    cancelledAt: now,
+    updatedAt: now,
+  };
+
+  const auditDoc: AuditLogDoc = {
+    actorId: userId,
+    actorRole: "USER",
+    action: "BOOKING_CANCELLED_BY_USER",
+    resourceType: "BOOKING",
+    resourceId: booking.pnr,
+    metadata: {
+      refundAmountBDT: refund.refundAmountBDT,
+      refundPercentage: refund.refundPercentage,
+      seatIds: booking.seatIds,
+    },
+    createdAt: now,
+  };
+
+  const applyCancel = async (session?: ClientSession) => {
+    const opt = session ? { session } : {};
+    await cols.bookings.updateOne(
+      { _id: booking._id! },
+      {
+        $set: {
+          status: "CANCELLED_BY_USER",
+          refundAmountBDT: refund.refundAmountBDT,
+          cancelledAt: now,
+          updatedAt: now,
+        },
+      },
+      opt
+    );
+
+    if (paidPayment?._id) {
+      await cols.payments.updateOne(
+        { _id: paidPayment._id },
+        {
+          $set: {
+            status: "REFUNDED",
+            refundAmountBDT: refund.refundAmountBDT,
+            updatedAt: now,
+          },
+        },
+        opt
+      );
+    }
+
+    await cols.trips.updateOne(
+      { _id: booking.tripId },
+      {
+        $pull: {
+          "seats.$[].reservations": {
+            bookingId: booking._id!,
+            status: "BOOKED",
+          },
+        },
+        $set: { updatedAt: now },
+      },
+      opt
+    );
+
+    await cols.auditLogs.insertOne(auditDoc, opt);
+  };
+
+  if (options.mongoClient) {
+    const session = options.mongoClient.startSession();
+    try {
+      await session.withTransaction(async () => {
+        await applyCancel(session);
+      });
+    } finally {
+      await session.endSession();
+    }
+  } else {
+    await applyCancel();
+  }
+
+  return {
+    booking: await formatBookingDto(updatedBooking),
+    refundAmountBDT: refund.refundAmountBDT,
+    refundPercentage: refund.refundPercentage,
   };
 }
