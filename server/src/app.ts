@@ -8,6 +8,7 @@ import { getAuth, type RailExpressAuth } from "./auth/betterAuth.js";
 import { getEnv } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
 import { createRateLimiter } from "./middlewares/rateLimit.js";
+import { bookingsRouter } from "./routes/bookings.js";
 import { healthRouter } from "./routes/health.js";
 import { holdsRouter } from "./routes/holds.js";
 import { profileRouter } from "./routes/profile.js";
@@ -57,6 +58,7 @@ export function createApp(options: CreateAppOptions = {}) {
 
   app.use("/api/health", healthRouter);
   app.use("/api/holds", holdsRouter);
+  app.use("/api/bookings", bookingsRouter);
   app.use("/api/profile", profileRouter);
   app.use("/api/stations", stationsRouter);
   app.use("/api/trains", trainsRouter);

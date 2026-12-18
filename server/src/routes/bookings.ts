@@ -1,0 +1,101 @@
+import { Router, type Request, type Response } from "express";
+import { resolveRequestDb, resolveRequestMongoClient } from "../db/mongo.js";
+import {
+  requireAuth,
+  requireVerifiedEmail,
+  type AuthenticatedRequest,
+} from "../middlewares/auth.js";
+import { createRateLimiter } from "../middlewares/rateLimit.js";
+import {
+  checkoutBooking,
+  getBookingByPnrForViewer,
+  verifyPublicBooking,
+} from "../services/bookingService.js";
+import type { ApiSuccessResponse } from "../types/api.js";
+import {
+  CheckoutBodySchema,
+  VerifyBookingQuerySchema,
+  type BookingDto,
+  type CheckoutResponseDto,
+  type VerifiedBookingDto,
+} from "../types/booking.js";
+
+export const bookingsRouter = Router();
+
+const checkoutRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 20,
+  keyPrefix: "checkout",
+  skipInTest: true,
+});
+
+const verifyRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 30,
+  keyPrefix: "pnr-verify",
+  skipInTest: true,
+});
+
+bookingsRouter.get(
+  "/verify",
+  verifyRateLimiter,
+  async (
+    req: Request,
+    res: Response<ApiSuccessResponse<VerifiedBookingDto>>
+  ) => {
+    const query = VerifyBookingQuerySchema.parse(req.query);
+    const db = resolveRequestDb(req);
+    const verified = await verifyPublicBooking(db, query);
+
+    res.status(200).json({
+      success: true,
+      data: verified,
+    });
+  }
+);
+
+bookingsRouter.post(
+  "/checkout",
+  checkoutRateLimiter,
+  requireAuth,
+  requireVerifiedEmail,
+  async (
+    req: AuthenticatedRequest,
+    res: Response<ApiSuccessResponse<CheckoutResponseDto>>
+  ) => {
+    const body = CheckoutBodySchema.parse(req.body);
+    const db = resolveRequestDb(req);
+    const mongoClient = resolveRequestMongoClient(req);
+
+    const result = await checkoutBooking(db, req.auth!.userId, body, {
+      mongoClient,
+    });
+
+    res.status(201).json({
+      success: true,
+      data: result,
+    });
+  }
+);
+
+bookingsRouter.get(
+  "/:pnr",
+  requireAuth,
+  async (
+    req: AuthenticatedRequest & { params: { pnr: string } },
+    res: Response<ApiSuccessResponse<{ booking: BookingDto }>>
+  ) => {
+    const db = resolveRequestDb(req);
+    const booking = await getBookingByPnrForViewer(
+      db,
+      req.params.pnr,
+      req.auth!.userId,
+      req.auth!.role
+    );
+
+    res.status(200).json({
+      success: true,
+      data: { booking },
+    });
+  }
+);

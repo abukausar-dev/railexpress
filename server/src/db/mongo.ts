@@ -53,6 +53,19 @@ export function resolveRequestDb(req: { app?: { locals?: { db?: Db } } }): Db {
   return req.app?.locals?.db ?? getDb();
 }
 
+export function resolveRequestMongoClient(req: {
+  app?: { locals?: { db?: Db; mongoClient?: MongoClient } };
+}): MongoClient | undefined {
+  if (req.app?.locals?.mongoClient) {
+    return req.app.locals.mongoClient;
+  }
+  // When a mock DB is injected in tests without mongoClient, skip ClientSession
+  if (req.app?.locals?.db) {
+    return undefined;
+  }
+  return clientInstance ?? undefined;
+}
+
 export function getMongoClient(): MongoClient {
   if (!clientInstance) {
     throw new AppError(
