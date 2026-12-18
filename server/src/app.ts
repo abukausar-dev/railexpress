@@ -8,6 +8,7 @@ import { getAuth, type RailExpressAuth } from "./auth/betterAuth.js";
 import { getEnv } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
 import { createRateLimiter } from "./middlewares/rateLimit.js";
+import { adminRouter } from "./routes/admin.js";
 import { bookingsRouter } from "./routes/bookings.js";
 import { healthRouter } from "./routes/health.js";
 import { holdsRouter } from "./routes/holds.js";
@@ -56,6 +57,7 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
 
+  app.use("/api/admin", adminRouter);
   app.use("/api/health", healthRouter);
   app.use("/api/holds", holdsRouter);
   app.use("/api/bookings", bookingsRouter);

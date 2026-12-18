@@ -40,7 +40,7 @@ function generatePnr(journeyDate: string): string {
   return `RX-${compactDate}-${randomCode}`;
 }
 
-async function formatBookingDto(doc: BookingDoc): Promise<BookingDto> {
+export async function formatBookingDto(doc: BookingDoc): Promise<BookingDto> {
   const qrToken = await signQrTicketToken({
     pnr: doc.pnr,
     tripId: doc.tripId.toHexString(),
