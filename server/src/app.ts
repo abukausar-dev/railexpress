@@ -2,8 +2,15 @@ import { toNodeHandler } from "better-auth/node";
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
-import helmet from "helmet";
+import * as helmetModule from "helmet";
 import type { Db } from "mongodb";
+
+const helmetFn: () => express.RequestHandler =
+  (
+    helmetModule as unknown as {
+      default?: () => express.RequestHandler;
+    }
+  ).default ?? (helmetModule as unknown as () => express.RequestHandler);
 import { getAuth, type RailExpressAuth } from "./auth/betterAuth.js";
 import { getEnv } from "./config/env.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
@@ -45,7 +52,7 @@ export function createApp(options: CreateAppOptions = {}) {
     app.locals.stripeGateway = options.stripeGateway;
   }
 
-  app.use(helmet());
+  app.use(helmetFn());
   app.use(
     cors({
       origin: env.CLIENT_ORIGIN,
