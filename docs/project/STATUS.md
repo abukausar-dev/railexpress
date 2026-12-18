@@ -1,7 +1,7 @@
 # Project Status — RailExpress
 
-- **Current Phase:** Milestone **`M4` In Progress** (`TSK-0401`, `TSK-0402` + Global Toastify Done) → Ready for **`TSK-0403`** (`POST /api/bookings/checkout` & `GET /api/bookings/verify`), followed by **`TSK-0404`** (`/checkout`, QR ticket & `/verify-pnr`)
-- **Last Git Commit (Baseline):** `9911034` on `main` (followed by global Toastify notifications & `TSK-0401`/`TSK-0402`)
+- **Current Phase:** Milestone **`M4` Nearly Complete** (`TSK-0401`–`TSK-0404` Done) → Ready for **`TSK-0501`** (`GET /api/bookings` & `2h` Tiered Cancellation) & **`TSK-0502`** (`/bookings` Dashboard)
+- **Last Git Commit (Baseline):** `66e8ffc` on `main` (followed by `TSK-0403` & `TSK-0404` Checkout, QR E-Ticket & `/verify-pnr`)
 - **Task Tracker:** See [TASK_BREAKDOWN.md](../engineering/TASK_BREAKDOWN.md) for full `TSK-*` status and dependency DAG.
 
 ## Completed Baseline
@@ -19,10 +19,12 @@
 - **Option A UX Polish Pass (`DONE`):** Replaced native inputs in `SearchWidget` with custom `StationCombobox`, 11-day `Asia/Dhaka` `JourneyDatePicker`, quick-pick date chips & seat-class pills, added `/search` 10-day quick-switch date ribbon, replaced repetitive `/` grid with interactive `CoachFleetShowcase` + horizontal standards ribbon, and refined `Navbar` active states (`client/tests/smoke.test.ts`: `8` tests, `11/11` Next.js build).
 - **Global Toast Notification System (`DONE`):** Added theme-synced `ToastProvider` (`useToast()`) in `client/src/components/ToastProvider.tsx` across Light & Dark modes and wired success/info/warning/error toasts for login, logout, registration, email verification, password reset, profile updates, search validation, and 3D/2D seat selection/unselection (`client/tests/smoke.test.ts`: `9` tests, `11/11` + `/trips/[tripId]` Next.js build).
 - **`TSK-0401` & `TSK-0402` (`DONE`):** Implemented atomic 10-minute seat locking (`POST /api/holds`, `GET /api/holds/active`, `DELETE /api/holds/:holdId` in `holdService.ts` + `holds.ts` enforcing `emailVerified`, 1 hold/user, max 6 single-class seats, 30m cutoff, and parallel contention safety) plus `PaymentGateway` + `SimulatedPaymentGateway` (`server/tests/`: `7` files, `30` tests passed).
+- **`TSK-0403` (`DONE`):** Implemented `qrTicket.ts` (signed E-Ticket JWT), `POST /api/bookings/checkout` (MongoDB ACID transaction transitioning `LOCKED → BOOKED`, `idempotencyKey` replay, `402`/`504` hold-preserving payment retry, `audit_logs`), `GET /api/bookings/:pnr` (owner/admin RBAC), and `GET /api/bookings/verify` (rate-limited PII-masked public PNR + QR verify; `server/tests/`: `8` files, `32` tests passed).
+- **`TSK-0404` (`DONE`):** Installed `qrcode.react`, wired `POST /api/holds` + active hold resume/release in `CoachSelectorWorkspace.tsx`, built `/checkout` (live 10-min countdown, max-6 passenger form, simulated `SUCCESS`/`FAILED`/`TIMEOUT` outcome tester + payment toasts), `/bookings/[pnr]` (printable QR e-ticket), `/verify-pnr`, and live `Navbar` PNR Lookup link (`client/tests/smoke.test.ts`: `10` tests, `13/13` Next.js build routes).
 
 ## Next Runnable Tasks
-1. **`TSK-0403` (`READY` — Recommended Next, `M4`):** Implement `POST /api/bookings/checkout` & `GET /api/bookings/verify` (`server/`).
-2. **`TSK-0404` (`BLOCKED` on `TSK-0403`):** Build `/checkout` countdown, `/bookings/[pnr]` QR E-Ticket & `/verify-pnr` UI (plus checkout/hold/payment toasts).
+1. **`TSK-0501` (`READY` — Recommended Next, `M4` Wrap-up):** Implement `GET /api/bookings` & `POST /api/bookings/:pnr/cancel` (`2h` tiered refund + atomic seat release).
+2. **`TSK-0502` (`BLOCKED` on `TSK-0501`):** Build `/bookings` My Bookings & Cancellation UI (`client/`).
 
 ## Local Environment Status
 - `server/.env` and `client/.env.local` configured locally; MongoDB Atlas connected (`Stations=8, Trains=4, NewTrips=28, NewDemoUsers=2`) and verified on `http://localhost:3000` + `http://localhost:5000`. Google OAuth credentials (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`) intentionally deferred until later.

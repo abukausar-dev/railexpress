@@ -2,15 +2,18 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Component, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   AlertCircle,
   ArrowLeft,
+  ArrowRight,
   Box,
   CheckCircle2,
   Clock,
   Eye,
   Grid2x2,
+  Loader2,
   Lock,
   Sparkles,
   TrainFront,
@@ -20,6 +23,12 @@ import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/ToastProvider";
 import type { CoachCameraPreset } from "@/components/three/CoachCutawayScene";
 import { SeatGrid2D } from "@/components/trips/SeatGrid2D";
+import {
+  createSeatHold,
+  fetchActiveHold,
+  formatHoldCountdown,
+  releaseSeatHold,
+} from "@/lib/bookingApi";
 import { formatDhakaTime, formatDurationLabel } from "@/lib/searchApi";
 import {
   calculateSelectionSubtotalBDT,
@@ -27,6 +36,7 @@ import {
   type SeatSelectionState,
 } from "@/lib/seatSelection";
 import { BOOKING_CUTOFF_MINUTES, MAX_SEATS_PER_BOOKING } from "@/types/api";
+import type { HoldDto } from "@/types/booking";
 import { SEAT_CLASS_META, formatBDT } from "@/types/railway";
 import type { TripSeatDto, TripSeatMapDto } from "@/types/search";
 
@@ -79,6 +89,7 @@ export function CoachSelectorWorkspace({
   data: TripSeatMapDto;
   initialSeatClass?: string;
 }) {
+  const router = useRouter();
   const { user } = useAuth();
   const toast = useToast();
 
@@ -96,6 +107,8 @@ export function CoachSelectorWorkspace({
     coachCode: null,
     seatIds: [],
   });
+  const [activeHold, setActiveHold] = useState<HoldDto | null>(null);
+  const [locking, setLocking] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "notice" | "error" | "ready";
     text: string;
@@ -110,6 +123,25 @@ export function CoachSelectorWorkspace({
       setWebglReady(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setActiveHold(null);
+      return;
+    }
+    let active = true;
+    fetchActiveHold()
+      .then((res) => {
+        if (!active || !res.success) return;
+        setActiveHold(res.data.hold);
+      })
+      .catch(() => {
+        // Non-blocking check
+      });
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   const activeCoach = useMemo(
     () =>
@@ -483,6 +515,41 @@ export function CoachSelectorWorkspace({
               </div>
             )}
 
+            {activeHold && (
+              <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3.5 text-xs text-amber-900 dark:text-amber-200">
+                <p className="font-bold">
+                  Active Seat Hold ({formatHoldCountdown(activeHold.expiresAt).label})
+                </p>
+                <p className="mt-0.5 text-[11px] opacity-90">
+                  Seats {activeHold.seatIds.join(", ")} on #{activeHold.trainNumber}.
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <Link
+                    href="/checkout"
+                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-500 dark:bg-emerald-500 dark:text-slate-950"
+                  >
+                    Resume Checkout
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await releaseSeatHold(activeHold.holdId);
+                      if (res.success) {
+                        setActiveHold(null);
+                        toast.info("Previous hold released", "You can now lock new seats.");
+                      } else {
+                        toast.error("Release failed", res.error.message);
+                      }
+                    }}
+                    className="rounded-lg border border-amber-600/30 px-2.5 py-1.5 text-[11px] font-semibold hover:bg-amber-500/15"
+                  >
+                    Release Hold
+                  </button>
+                </div>
+              </div>
+            )}
+
             {!user ? (
               <Link
                 href="/login"
@@ -494,19 +561,46 @@ export function CoachSelectorWorkspace({
             ) : (
               <button
                 type="button"
-                disabled={selection.seatIds.length === 0 || !data.trip.bookable}
-                onClick={() => {
-                  const readyMsg = `${selection.seatIds.length} seat(s) (${selection.seatIds.join(", ")}) ready to hold for ${formatBDT(subtotalBDT)}. Atomic 10-minute holds & checkout launch next in Milestone M4.`;
-                  setFeedback({
-                    type: "ready",
-                    text: readyMsg,
-                  });
-                  toast.info("Ready to lock seats", readyMsg);
+                disabled={
+                  selection.seatIds.length === 0 || !data.trip.bookable || locking
+                }
+                onClick={async () => {
+                  setLocking(true);
+                  setFeedback(null);
+                  try {
+                    const res = await createSeatHold({
+                      tripId: data.trip.tripId,
+                      fromStopIndex: data.trip.fromStopIndex,
+                      toStopIndex: data.trip.toStopIndex,
+                      seatIds: selection.seatIds,
+                    });
+                    if (!res.success) {
+                      setFeedback({ type: "error", text: res.error.message });
+                      toast.error("Could not lock seats", res.error.message);
+                      return;
+                    }
+                    setActiveHold(res.data.hold);
+                    toast.success(
+                      "Seats locked for 10 minutes!",
+                      `Proceeding to checkout for ${res.data.hold.seatIds.join(", ")}.`
+                    );
+                    router.push("/checkout");
+                  } catch {
+                    const msg = "Unable to reach the RailExpress hold API.";
+                    setFeedback({ type: "error", text: msg });
+                    toast.error("Connection error", msg);
+                  } finally {
+                    setLocking(false);
+                  }
                 }}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
               >
-                <Lock className="h-4 w-4" />
-                Reserve Seats (10-Min Hold)
+                {locking ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Lock className="h-4 w-4" />
+                )}
+                {locking ? "Locking Seats..." : "Reserve Seats (10-Min Hold)"}
               </button>
             )}
           </div>

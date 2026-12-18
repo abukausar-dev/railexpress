@@ -27,6 +27,8 @@ import {
   toggleSeatInSelection,
 } from "../src/lib/seatSelection";
 import { trimToastQueue, type ToastItem } from "../src/components/ToastProvider";
+import { formatHoldCountdown } from "../src/lib/bookingApi";
+import { CheckoutPassengersSchema } from "../src/types/booking";
 import {
   TrainSearchQuerySchema,
   calculateRefundTier,
@@ -266,5 +268,48 @@ describe("client domain helpers and validation", () => {
     }
     expect(queue).toHaveLength(4);
     expect(queue.map((t) => t.id)).toEqual(["t-3", "t-4", "t-5", "t-6"]);
+  });
+
+  it("validates checkout passengers and formats 10-min hold countdowns", () => {
+    const valid = CheckoutPassengersSchema.parse([
+      {
+        seatId: "KHA-01",
+        name: "Tariqul Islam",
+        age: "28",
+        gender: "MALE",
+        phone: "+8801711223344",
+        email: "tariq@example.com",
+      },
+    ]);
+    expect(valid[0]?.age).toBe(28);
+
+    expect(() =>
+      CheckoutPassengersSchema.parse([
+        {
+          seatId: "KHA-01",
+          name: "A",
+          age: 0,
+          gender: "MALE",
+          phone: "12",
+          email: "bad-email",
+        },
+      ])
+    ).toThrow();
+
+    const base = Date.UTC(2026, 11, 18, 9, 0, 0);
+    expect(
+      formatHoldCountdown(new Date(base + 125_000).toISOString(), base)
+    ).toEqual({
+      remainingMs: 125_000,
+      expired: false,
+      label: "02:05",
+    });
+    expect(
+      formatHoldCountdown(new Date(base - 1_000).toISOString(), base)
+    ).toEqual({
+      remainingMs: 0,
+      expired: true,
+      label: "00:00",
+    });
   });
 });

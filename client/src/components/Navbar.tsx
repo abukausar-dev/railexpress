@@ -95,16 +95,17 @@ export function Navbar() {
             )}
           </button>
 
-          <span
-            title="Public PNR verification launches in Milestone M4"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-1.5 text-xs font-medium text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400"
+          <Link
+            href="/verify-pnr"
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+              pathname.startsWith("/verify-pnr")
+                ? "border-emerald-600 bg-emerald-500/12 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300"
+                : "border-slate-200 bg-slate-50 text-slate-700 hover:border-emerald-500/40 hover:text-emerald-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:text-emerald-300"
+            }`}
           >
-            <Ticket className="h-3.5 w-3.5 text-emerald-600/75 dark:text-emerald-400/75" />
+            <Ticket className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>PNR Lookup</span>
-            <span className="rounded bg-slate-200/80 px-1 py-0.5 text-[9px] font-bold uppercase text-slate-600 dark:bg-white/10 dark:text-slate-300">
-              M4
-            </span>
-          </span>
+          </Link>
 
           {loading ? (
             <span className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
@@ -190,6 +191,13 @@ export function Navbar() {
                 {link.label}
               </Link>
             ))}
+            <Link
+              href="/verify-pnr"
+              onClick={() => setMobileOpen(false)}
+              className="rounded-xl px-3 py-2 text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 dark:text-slate-200 dark:hover:bg-white/5 dark:hover:text-emerald-300"
+            >
+              PNR Lookup
+            </Link>
 
             <div className="mt-2 flex flex-col gap-2 border-t border-slate-200 pt-3 dark:border-white/10">
               {user ? (

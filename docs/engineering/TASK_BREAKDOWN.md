@@ -20,9 +20,9 @@ flowchart LR
     T201 --> T401["TSK-0401 (DONE)"]
     T103 --> T401
     T401 --> T402["TSK-0402 (DONE)"]
-    T401 --> T403["TSK-0403: Checkout & QR PNR API"]
+    T401 --> T403["TSK-0403 (DONE)"]
     T402 --> T403
-    T304 --> T404["TSK-0404: Client Checkout & E-Ticket"]
+    T304 --> T404["TSK-0404 (DONE)"]
     T403 --> T404
     T403 --> T501["TSK-0501: Passenger Cancel API"]
     T501 --> T502["TSK-0502: Passenger Dashboard UI"]
@@ -250,10 +250,10 @@ flowchart LR
   - **Acceptance criteria:** Duplicate `idempotencyKey` returns original booking without double-booking; `FAILED`/`TIMEOUT` preserves hold for successful retry; expired hold returns `409`; signed QR JWT verifies cleanly; public `/verify` omits NID/Passport & account secrets.
   - **Testing requirements:** Supertest tests covering success, retry after failed/timed-out payment, idempotency, expired hold rejection, and public verify masking.
   - **Priority:** `P0`
-  - **Status:** `READY` (`TSK-0401`, `TSK-0402` complete)
+  - **Status:** `DONE`
   - **Subtasks:**
-    - `ST-0403-1` Build `qrTicket.ts` (sign/verify E-Ticket QR JWT) and `bookingService.checkout()`.
-    - `ST-0403-2` Mount `POST /api/bookings/checkout` & `GET /api/bookings/verify` + Supertest suite.
+    - `ST-0403-1` Build `qrTicket.ts` (sign/verify E-Ticket QR JWT) and `bookingService.checkout()` (`DONE`).
+    - `ST-0403-2` Mount `POST /api/bookings/checkout` & `GET /api/bookings/verify` + Supertest suite (`DONE`).
 
 ### FT-14: Client Checkout, Countdown, E-Ticket & Public Verifier *(US-003, US-006)*
 - **TSK-0404 — Build `/checkout`, `/bookings/[pnr]` (QR Ticket) & `/verify-pnr` UI**
@@ -265,10 +265,10 @@ flowchart LR
   - **Acceptance criteria:** Refreshing `/checkout` preserves active hold & remaining countdown; simulating Failed/Timeout keeps user on checkout with retry button; Success navigates to printable QR ticket; `/verify-pnr` works for unauthenticated guests.
   - **Testing requirements:** Client Zod passenger validation tests + `typecheck`, `lint`, `next build`.
   - **Priority:** `P0`
-  - **Status:** `BLOCKED` (waiting on `TSK-0304`, `TSK-0403`)
+  - **Status:** `DONE`
   - **Subtasks:**
-    - `ST-0404-1` Add booking DTOs, API wrappers, and `/checkout` with countdown + retry flow.
-    - `ST-0404-2` Build `/bookings/[pnr]` printable QR E-Ticket and `/verify-pnr` public lookup.
+    - `ST-0404-1` Add booking DTOs, API wrappers, real hold creation in `CoachSelectorWorkspace`, and `/checkout` with countdown + retry flow (`DONE`).
+    - `ST-0404-2` Build `/bookings/[pnr]` printable QR E-Ticket and `/verify-pnr` public lookup + `Navbar` link (`DONE`).
 
 ---
 
@@ -284,7 +284,7 @@ flowchart LR
   - **Acceptance criteria:** Non-owner gets `403`; `< 2h` gets `400`; double-cancel gets `409`; successful cancel immediately frees the seat segments for re-booking in search.
   - **Testing requirements:** Supertest tests for owner RBAC, `< 2h` rejection, each refund tier, and seat re-availability after cancel.
   - **Priority:** `P0`
-  - **Status:** `BLOCKED` (waiting on `TSK-0403`)
+  - **Status:** `READY` (`TSK-0403` complete)
   - **Subtasks:**
     - `ST-0501-1` Implement `listUserBookings`, `getBookingByPnr`, and ACID `cancelBookingByUser`.
     - `ST-0501-2` Add `cancellation.test.ts` covering cutoffs, tiers, RBAC, and segment release.
@@ -389,6 +389,6 @@ flowchart LR
 ## Next Runnable Implementation Tasks
 
 > [!IMPORTANT]
-> **`TSK-0401` & `TSK-0402` are `DONE`.** Next in Milestone `M4`:
-> - **`TSK-0403` (`READY` — Recommended Next):** Implement `POST /api/bookings/checkout` & `GET /api/bookings/verify` (`server/`).
-> - **`TSK-0404` (Client — Blocked by `TSK-0403`):** Build `/checkout` countdown, `/bookings/[pnr]` QR E-Ticket & `/verify-pnr` UI (plus checkout/payment toasts).
+> **`TSK-0403` & `TSK-0404` are `DONE`.** Next to wrap up Milestone `M4` (`EP-05`):
+> - **`TSK-0501` (`READY` — Recommended Next):** Implement `GET /api/bookings`, `GET /api/bookings/:pnr`, and `POST /api/bookings/:pnr/cancel` (`2h` tiered refund + atomic seat release).
+> - **`TSK-0502` (Client — Blocked by `TSK-0501`):** Build `/bookings` My Bookings & Cancellation UI.
