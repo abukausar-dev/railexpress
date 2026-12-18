@@ -3,7 +3,7 @@
 A portfolio-grade, synthetic-data **3D multi-stop intercity railway ticket booking platform** for Bangladesh (`BDT` / `৳`).
 
 ## Architecture Overview
-- **`client/`** — Standalone Next.js 15 (App Router, React 19, TypeScript, Tailwind CSS v4, Three.js / React Three Fiber) frontend with interactive 3D cutaway coach + 2D seat-grid toggle.
+- **`client/`** — Standalone Next.js 15 (App Router, React 19, TypeScript, Tailwind CSS v4, Three.js / React Three Fiber) frontend with Light/Dark dual themes, global toast feedback, interactive 3D cutaway coach + 2D seat-grid toggle, `/bookings`, `/verify-pnr`, and `/admin` operations console.
 - **`server/`** — Standalone Express 5 (TypeScript, native `mongodb` driver, Zod, Vitest + Supertest) modular monolith API backed by MongoDB Atlas (Replica Set) and Better Auth + JWT Hybrid authentication.
 - **`docs/`** — Product specifications, system/database/security architecture, ADRs, roadmap, and engineering standards.
 - **`.agents/skills/`** — On-demand procedural skills for feature implementation, code review, and bug investigation.
@@ -17,9 +17,13 @@ Run `server/` and `client/` in two separate terminals:
 cd server
 cp .env.example .env   # Configure MONGODB_URI and auth secrets
 pnpm install
-pnpm seed              # Seeds synthetic stations, multi-stop trains, 7-day trips & demo accounts
+pnpm seed              # Seeds synthetic stations, multi-stop trains, 10-day trips & demo accounts
 pnpm dev               # Express API on http://localhost:5000
 ```
+
+> **Seeded Demo Accounts (`pnpm seed`):**
+> - Passenger: `passenger@railexpress.bd` / `Passenger@12345`
+> - Operations Admin (`/admin`): `admin@railexpress.bd` / `Admin@12345`
 
 ### 2. Frontend (`client/`)
 ```bash

@@ -32,6 +32,7 @@ export function AdminTripsTab({ trips, onRefresh }: AdminTripsTabProps) {
   const [generating, setGenerating] = useState(false);
 
   const [selectedTrip, setSelectedTrip] = useState<AdminTripDetailDto | null>(null);
+  const [selectedCoachCode, setSelectedCoachCode] = useState<string>("");
   const [loadingTripId, setLoadingTripId] = useState<string | null>(null);
   const [togglingSeatId, setTogglingSeatId] = useState<string | null>(null);
 
@@ -69,6 +70,11 @@ export function AdminTripsTab({ trips, onRefresh }: AdminTripsTabProps) {
         return;
       }
       setSelectedTrip(res.data.trip);
+      setSelectedCoachCode((prev) =>
+        res.data.trip.seats.some((s) => s.coachCode === prev)
+          ? prev
+          : (res.data.trip.seats[0]?.coachCode ?? ""),
+      );
     } catch {
       toast.error("Could not load trip seats", "Network error.");
     } finally {
@@ -273,9 +279,31 @@ export function AdminTripsTab({ trips, onRefresh }: AdminTripsTabProps) {
             </button>
           </div>
 
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {Array.from(new Set(selectedTrip.seats.map((s) => s.coachCode))).map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setSelectedCoachCode(code)}
+                className={`rounded-xl border px-3 py-1 font-mono text-xs font-bold transition ${
+                  selectedCoachCode === code
+                    ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-emerald-500/30 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                }`}
+              >
+                Coach {code}
+              </button>
+            ))}
+          </div>
+
           <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-8 md:grid-cols-10">
-            {selectedTrip.seats.slice(0, 60).map((seat) => {
-              const disabled = seat.hasBookedReservation || togglingSeatId === seat.seatId;
+            {selectedTrip.seats
+              .filter((seat) => !selectedCoachCode || seat.coachCode === selectedCoachCode)
+              .map((seat) => {
+              const disabled =
+                seat.hasBookedReservation ||
+                seat.hasActiveLock ||
+                togglingSeatId === seat.seatId;
               return (
                 <button
                   key={seat.seatId}
@@ -285,12 +313,14 @@ export function AdminTripsTab({ trips, onRefresh }: AdminTripsTabProps) {
                   title={
                     seat.hasBookedReservation
                       ? "Confirmed booking active"
-                      : seat.blocked
-                        ? "Click to unblock"
-                        : "Click to block for maintenance"
+                      : seat.hasActiveLock
+                        ? "Passenger hold active"
+                        : seat.blocked
+                          ? "Click to unblock"
+                          : "Click to block for maintenance"
                   }
                   className={`flex items-center justify-center gap-1 rounded-xl border px-2 py-2 font-mono text-[11px] font-bold transition ${
-                    seat.hasBookedReservation
+                    seat.hasBookedReservation || seat.hasActiveLock
                       ? "cursor-not-allowed border-sky-500/30 bg-sky-500/12 text-sky-700 dark:text-sky-300"
                       : seat.blocked
                         ? "border-amber-500/40 bg-amber-500/15 text-amber-800 hover:bg-amber-500/25 dark:text-amber-300"

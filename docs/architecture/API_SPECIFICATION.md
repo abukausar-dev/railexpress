@@ -47,7 +47,7 @@ Handled by **Better Auth** (`toNodeHandler(auth)`) mounted before `express.json(
 - Returns active stations sorted alphabetically: `{ stations: [{ id, code, name, city, division }] }`.
 
 ### `GET /api/trains/search` *(Public)*
-- **Query:** `from` (station code), `to` (station code), `date` (`YYYY-MM-DD`, within 7–10 day horizon), `seatClass?`
+- **Query:** `from` (station code), `to` (station code), `date` (`YYYY-MM-DD`, within 10-day Dhaka booking window), `seatClass?`
 - **Validation:** `from !== to`; rejects dates outside advance window.
 - **Response (`200`):**
   ```json
@@ -116,6 +116,7 @@ Handled by **Better Auth** (`toNodeHandler(auth)`) mounted before `express.json(
 - `GET /api/admin/analytics` — Revenue (`BDT`), net refunds, bookings by status, occupancy %.
 - `GET|POST /api/admin/stations` & `PATCH /api/admin/stations/:id` — Manage stations.
 - `GET|POST /api/admin/trains` & `PATCH /api/admin/trains/:id` — Manage trains, stops, coaches, and `ratePerKm`.
+- `GET /api/admin/trips/:tripId` — Detailed seat map & live lock/block state for seat maintenance.
 - `GET /api/admin/trips` & `POST /api/admin/trips/generate` — View and generate daily trips for a date range.
 - `PATCH /api/admin/trips/:tripId/seats/block` — `{ seatIds, blocked: boolean }` — Maintenance block/unblock.
 - `POST /api/admin/trips/:tripId/cancel` — Cancels trip, invalidates holds, transitions confirmed PNRs to `CANCELLED_BY_ADMIN` with `100%` refund.

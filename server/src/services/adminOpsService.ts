@@ -11,6 +11,7 @@ import type {
 } from "../types/admin.js";
 import type { BookingDto } from "../types/booking.js";
 import { parseObjectId } from "../utils/objectId.js";
+import { isReservationActive } from "../utils/segments.js";
 import { recordAuditLog } from "./auditService.js";
 import { formatBookingDto } from "./bookingService.js";
 import type { PaymentGateway } from "./payment/PaymentGateway.js";
@@ -51,11 +52,11 @@ export async function toggleTripSeatBlocks(
         `Seat ${seatId} does not exist on this trip.`,
       );
     }
-    if (blocked && seat.reservations.some((r) => r.status === "BOOKED")) {
+    if (blocked && seat.reservations.some((r) => isReservationActive(r, now))) {
       throw new AppError(
         409,
         "SEAT_HAS_ACTIVE_BOOKING",
-        `Seat ${seatId} already has a confirmed booking and cannot be maintenance-blocked.`,
+        `Seat ${seatId} already has an active reservation or hold and cannot be maintenance-blocked.`,
       );
     }
   }

@@ -1,7 +1,7 @@
 # Project Status — RailExpress
 
-- **Current Phase:** **MVP Complete (`M1`–`M5`, `TSK-0101`–`TSK-0701` Done)** → Optional Post-MVP `M6` (`TSK-0801`–`TSK-0803`) & Google OAuth credentials
-- **Last Git Commit (Baseline):** `146b3a7` on `main` (followed by `TSK-0601`, `TSK-0602`, `TSK-0603`, & `TSK-0701` Operations Admin Console & Concurrency Hardening)
+- **Current Phase:** **MVP Complete & QA-Verified (`M1`–`M5`, `TSK-0101`–`TSK-0701` Done)** → Ready for Post-MVP `M6` (`TSK-0801`–`TSK-0803`) & Google OAuth credentials
+- **Last Git Commit (Baseline):** `f3ce604` on `main` (followed by MVP Closeout QA Audit & Docs Sync)
 - **Task Tracker:** See [TASK_BREAKDOWN.md](../engineering/TASK_BREAKDOWN.md) for full `TSK-*` status and dependency DAG.
 
 ## Completed Baseline

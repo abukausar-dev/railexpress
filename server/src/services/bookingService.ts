@@ -265,6 +265,17 @@ export async function checkoutBooking(
     );
   }
 
+  for (const seatId of hold.seatIds) {
+    const seat = trip.seats.find((s) => s.seatId === seatId);
+    if (!seat || seat.blocked) {
+      throw new AppError(
+        409,
+        "SEAT_CONFLICT",
+        `Seat ${seatId} is currently blocked or unavailable.`
+      );
+    }
+  }
+
   // Recompute total server-side strictly from authoritative hold fare
   const totalAmountBDT = hold.unitFareBDT * hold.seatIds.length;
 
