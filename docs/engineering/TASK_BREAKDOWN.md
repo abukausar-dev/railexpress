@@ -317,7 +317,7 @@ flowchart LR
   - **Acceptance criteria:** Non-admin receives `403`; generating trips skips existing `(trainId, journeyDate)` snapshots safely; all mutations append `audit_logs`.
   - **Testing requirements:** Supertest RBAC (`401`/`403`/`200`) and trip generation idempotency tests.
   - **Priority:** `P1`
-  - **Status:** `READY` (`TSK-0103`, `TSK-0201` complete)
+  - **Status:** `DONE` (`server/src/routes/admin.ts`, `server/src/services/adminCatalogService.ts`, `server/src/services/auditService.ts`, `server/tests/admin.test.ts` — `11` files, `38` tests passed)
   - **Subtasks:**
     - `ST-0601-1` Implement Admin stations, trains, and trip generator services/routes + audit logging.
 
@@ -331,7 +331,7 @@ flowchart LR
   - **Acceptance criteria:** Blocked seats cannot be held (`409`); cancelling a trip transitions every active booking on that trip to `CANCELLED_BY_ADMIN` with `refundAmountBDT === totalAmountBDT`, updates `payments` to `REFUNDED`, deletes `seat_holds`, and logs audit events.
   - **Testing requirements:** Supertest verification of blocked seat rejection and multi-booking trip cancellation ACID state.
   - **Priority:** `P1`
-  - **Status:** `BLOCKED` (waiting on `TSK-0403`, `TSK-0601`)
+  - **Status:** `DONE` (`server/src/services/adminOpsService.ts`, `server/src/routes/admin.ts`, `server/tests/admin.test.ts` — `11` files, `38` tests passed)
   - **Subtasks:**
     - `ST-0602-1` Implement seat maintenance blocking and ACID trip cancellation.
     - `ST-0602-2` Implement admin analytics aggregation, booking search, and audit log endpoints + tests.
@@ -346,7 +346,7 @@ flowchart LR
   - **Acceptance criteria:** Non-admin users see unauthorized guard/redirect; admin can generate trips, block/unblock a seat, cancel a trip with confirmation, and inspect KPIs/audit logs.
   - **Testing requirements:** `typecheck`, `lint`, `vitest`, `next build`.
   - **Priority:** `P1`
-  - **Status:** `BLOCKED` (waiting on `TSK-0202`, `TSK-0601`, `TSK-0602`)
+  - **Status:** `DONE` (`client/src/app/admin/page.tsx`, `client/src/components/admin/*`, `client/src/lib/adminApi.ts`, `Navbar.tsx` — `15/15` Next.js build routes)
   - **Subtasks:**
     - `ST-0603-1` Build `adminApi.ts` and `/admin` KPIs + Catalog/Trips tabs.
     - `ST-0603-2` Add Seat Block, Trip Cancel, Bookings & Audit Logs panels.
@@ -365,7 +365,7 @@ flowchart LR
   - **Acceptance criteria:** All automated unit, integration, and parallel race tests pass; both `client/` and `server/` pass `typecheck`, `lint`, `test`, and `build`; manual E2E checklist verified.
   - **Testing requirements:** Multi-stop parallel `Promise.all` lock contention suite + full `TEST_STRATEGY.md` matrix.
   - **Priority:** `P0`
-  - **Status:** `BLOCKED` (waiting on `TSK-0502`, `TSK-0603`)
+  - **Status:** `DONE` (`server/src/routes/bookings.ts`, `server/src/routes/holds.ts`, `server/tests/concurrency.test.ts`, `server/vitest.config.ts` — `11` files, `38` tests passed)
   - **Subtasks:**
     - `ST-0701-1` Add rate limits on `/holds`, `/checkout`, `/verify` and dedicated `concurrency.test.ts`.
     - `ST-0701-2` Run full automated + manual E2E verification and close MVP in `STATUS.md`.
@@ -389,6 +389,4 @@ flowchart LR
 ## Next Runnable Implementation Tasks
 
 > [!IMPORTANT]
-> **Milestone `M4` (`EP-04` + `EP-05`) is `DONE`!** Next to start Milestone `M5` (`EP-06` + `EP-07`):
-> - **`TSK-0601` (`READY` — Recommended Next):** Implement `/api/admin/stations`, `/api/admin/trains` & `/api/admin/trips/generate` (`requireAdmin` RBAC, idempotent trip generation, immutable `audit_logs`).
-> - **`TSK-0602` (`READY`):** Implement `/api/admin/trips/:tripId/block-seats`, `/cancel` (`100%` refund), `/api/admin/analytics`, and `/api/admin/audit-logs`.
+> **All MVP Milestones (`M1`–`M5`, `TSK-0101`–`TSK-0701`) are `DONE`!** Only optional post-MVP (`M6` — `EP-08` SSLCommerz, Stripe, Partial Cancel, Bangla/English i18n) and Google OAuth credential configuration remain.

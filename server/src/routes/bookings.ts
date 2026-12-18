@@ -39,6 +39,13 @@ const verifyRateLimiter = createRateLimiter({
   skipInTest: true,
 });
 
+const cancelRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  maxRequests: 15,
+  keyPrefix: "booking-cancel",
+  skipInTest: true,
+});
+
 bookingsRouter.get(
   "/verify",
   verifyRateLimiter,
@@ -122,6 +129,7 @@ bookingsRouter.get(
 
 bookingsRouter.post(
   "/:pnr/cancel",
+  cancelRateLimiter,
   requireAuth,
   requireVerifiedEmail,
   async (

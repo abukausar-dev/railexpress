@@ -1,7 +1,7 @@
 # Project Status — RailExpress
 
-- **Current Phase:** Milestone **`M4` Complete** (`TSK-0101`–`TSK-0502` Done) → Ready for Milestone **`M5`** (**`TSK-0601`** Admin Catalog & Trip Generator APIs)
-- **Last Git Commit (Baseline):** `8fe9577` on `main` (followed by `TSK-0501` & `TSK-0502` Passenger Bookings & Tiered Cancellation)
+- **Current Phase:** **MVP Complete (`M1`–`M5`, `TSK-0101`–`TSK-0701` Done)** → Optional Post-MVP `M6` (`TSK-0801`–`TSK-0803`) & Google OAuth credentials
+- **Last Git Commit (Baseline):** `146b3a7` on `main` (followed by `TSK-0601`, `TSK-0602`, `TSK-0603`, & `TSK-0701` Operations Admin Console & Concurrency Hardening)
 - **Task Tracker:** See [TASK_BREAKDOWN.md](../engineering/TASK_BREAKDOWN.md) for full `TSK-*` status and dependency DAG.
 
 ## Completed Baseline
@@ -23,10 +23,13 @@
 - **`TSK-0404` (`DONE`):** Installed `qrcode.react`, wired `POST /api/holds` + active hold resume/release in `CoachSelectorWorkspace.tsx`, built `/checkout` (live 10-min countdown, max-6 passenger form, simulated `SUCCESS`/`FAILED`/`TIMEOUT` outcome tester + payment toasts), `/bookings/[pnr]` (printable QR e-ticket), `/verify-pnr`, and live `Navbar` PNR Lookup link (`client/tests/smoke.test.ts`: `10` tests, `13/13` Next.js build routes).
 - **`TSK-0501` (`DONE`):** Implemented `GET /api/bookings` (user's bookings sorted newest first) and `POST /api/bookings/:pnr/cancel` (`bookingService.ts`, `routes/bookings.ts`: owner RBAC `403`, double-cancel guard `409`, `>= 2h` boarding departure cutoff, `90%/75%/50%` tiered refund via `simulatedPaymentGateway.refundPayment`, ACID transaction pulling `BOOKED` segments on `trips`, `payments` `REFUNDED`, and `audit_logs`; `server/tests/cancellation.test.ts`: `9` files, `34` tests passed).
 - **`TSK-0502` (`DONE`):** Added `fetchMyBookings` / `cancelBookingByPnr` (`client/src/lib/bookingApi.ts`), `bookingsHelpers.ts` (tab categorization + refund tier preview), `/bookings` dashboard + whole-PNR cancellation modal with toast feedback, updated `/bookings/[pnr]` cancelled badge/refund pill & `Navbar` My Bookings link (`client/tests/smoke.test.ts`: `11` tests, `14/14` Next.js build routes).
+- **`TSK-0601` & `TSK-0602` (`DONE`):** Added shared `auditService.ts`, `objectId.ts`, `adminCatalogService.ts`, `adminOpsService.ts`, and `requireAuth` + `requireRole("ADMIN")` `/api/admin/*` router (`admin.ts`: stations/trains CRUD, idempotent trip generation, maintenance seat block/unblock, ACID trip cancellation with 100% refunds + hold clearing, platform bookings filter, analytics KPIs, and immutable `audit_logs`; verified in `server/tests/admin.test.ts`).
+- **`TSK-0603` (`DONE`):** Built role-guarded `/admin` operations console (`client/src/app/admin/page.tsx`, `components/admin/*`, `lib/adminApi.ts`, `types/admin.ts`) with KPIs, Trips/Seat Maintenance & Trip Cancel modal, Stations/Trains CRUD, Platform Bookings filter, Audit Logs table, Light/Dark themes, toasts, and `ADMIN` Navbar link (`client/tests/smoke.test.ts`: `11` tests, `15/15` Next.js build routes).
+- **`TSK-0701` (`DONE`):** Added `cancelRateLimiter` on `/api/bookings/:pnr/cancel`, `vitest.config.ts` (`15s` scrypt test budget), and dedicated parallel contention + idempotency + rate-limit suite in `server/tests/concurrency.test.ts` (`server/`: `11` test files, `38` tests passed).
 
-## Next Runnable Tasks
-1. **`TSK-0601` (`READY` — Recommended Next, `M5`):** Implement `/api/admin/stations`, `/api/admin/trains` & `/api/admin/trips/generate` (`requireAdmin` RBAC, idempotent trip generation, `audit_logs`).
-2. **`TSK-0602` (`READY`, `M5`):** Implement `/api/admin/trips/:tripId/block-seats`, trip cancellation (`100%` refund), `/api/admin/analytics`, and `/api/admin/audit-logs`.
+## Next Runnable Tasks (Post-MVP / Optional)
+1. **Configure Google OAuth2 Credentials (`server/.env`):** Supply `GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET` when ready to enable Google sign-in.
+2. **`TSK-0801`..`TSK-0803` (`M6` Deferred):** Live **SSLCommerz** then **Stripe** gateways, partial seat cancellation, rescheduling, and Bangla/English localization.
 
 ## Local Environment Status
 - `server/.env` and `client/.env.local` configured locally; MongoDB Atlas connected (`Stations=8, Trains=4, NewTrips=28, NewDemoUsers=2`) and verified on `http://localhost:3000` + `http://localhost:5000`. Google OAuth credentials (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`) intentionally deferred until later.
